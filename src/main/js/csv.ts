@@ -15,7 +15,7 @@ const escapeText = (value: string): string => {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-const toCsv = (expenses: ExpenseType[], categories: CategoryType[]): string => {
+export const toCsv = (expenses: ExpenseType[], categories: CategoryType[]): string => {
     const categoryNames = new Map(categories.map(category => [category.id, category.name]));
     const rows = expenses.map(expense => [
         expense.date,

@@ -27,9 +27,25 @@ select {
   background-color: @primary-color;
 }
 
+// clicking a button, even a quick double click, shouldn't highlight its label or the text around it
+.unselectable() {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .button {
+  .unselectable();
   cursor: pointer;
   text-decoration: none;
+}
+
+button {
+  .unselectable();
+}
+
+// the same for checkboxes, and for a label that wraps one (like Personal), since clicking the label ticks the box
+input[type=checkbox], label:has(input[type=checkbox]) {
+  .unselectable();
 }
 
 .border {

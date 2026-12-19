@@ -4,13 +4,14 @@ import React, {useContext, useEffect, useLayoutEffect, useRef, useState} from "r
 import {createPortal} from "react-dom";
 import {ExpenseType} from "./calendar";
 import {CategoryOptions, useCategories} from "./categories";
-import {byNewestFirst, toDateString} from "./date";
+import {toDateString} from "./date";
 import {evaluateAmount} from "./amount";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faCheck, faFloppyDisk, faRotateLeft, faTrashCan} from '@fortawesome/free-solid-svg-icons'
 
-// names used before, most recently used first, each with the category it was last saved under
-type PastNameType = {
+// names used before, most recently used first, each with the category it was last saved under; the server works
+// these out, so the page doesn't need every expense to suggest names
+export type PastNameType = {
     name: string,
     categoryId: number,
 }
@@ -19,22 +20,10 @@ export const PastNamesContext = React.createContext<PastNameType[]>([]);
 
 const usePastNames = (): PastNameType[] => useContext(PastNamesContext);
 
-// names that differ only in case count as one, keeping the latest spelling
-export const getPastNames = (expenses: ExpenseType[]): PastNameType[] => {
-    const latest = new Map<string, ExpenseType>();
-    expenses.forEach(expense => {
-        const key = expense.name.trim().toLowerCase();
-        const current = latest.get(key);
-        if (key.length > 0 && (!current || expense.date > current.date)) {
-            latest.set(key, expense);
-        }
-    });
-    return Array.from(latest.values())
-        .sort(byNewestFirst)
-        .map(expense => ({name: expense.name.trim(), categoryId: expense.categoryId}));
-}
-
 const MAX_SUGGESTIONS = 6;
+
+// the length of the name column
+const MAX_NAME_LENGTH = 255;
 
 // past names containing the typed text, those starting with it first, leaving out an exact match
 const getSuggestions = (pastNames: PastNameType[], typed: string): string[] => {
@@ -138,6 +127,8 @@ function NameInput({value, isValid, onChange}: {
                 ref={inputRef}
                 type="text"
                 placeholder="Name"
+                // the server refuses longer names
+                maxLength={MAX_NAME_LENGTH}
                 autoComplete="off"
                 value={value}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {

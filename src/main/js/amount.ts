@@ -7,12 +7,21 @@ export const roundToCents = (amount: number): number => Math.round(amount * 100)
 export const sumAmounts = (expenses: ExpenseType[]): number =>
     roundToCents(expenses.reduce((total, expense) => total + expense.amount, 0));
 
+// what a month's expenses, by date, come to
+export const sumMonth = (expenses?: Map<number, ExpenseType[]>): number => {
+    let total = 0;
+    expenses?.forEach(date => total += sumAmounts(date));
+    return roundToCents(total);
+}
+
 // what a month's expenses come to once personal ones are left out: the amount that's split
 export const sumShared = (expenses?: Map<number, ExpenseType[]>): number => {
     let total = 0;
     expenses?.forEach(date => total += sumAmounts(date.filter(expense => !expense.personal)));
     return roundToCents(total);
 }
+
+export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 // red for negative amounts, white for positive amounts and zero
 export const amountClass = (amount: number): string => amount < 0 ? "negative-amount-text" : "positive-amount-text";

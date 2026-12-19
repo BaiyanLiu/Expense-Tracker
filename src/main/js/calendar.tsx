@@ -8,15 +8,36 @@ import YearHeader from "./yearHeader";
 import YearChart from "./yearChart";
 import ImportCsv from "./importCsv";
 import Categories, {CategoriesContext, CategoryType} from "./categories";
-import {getPastNames, PastNamesContext} from "./editExpense";
-import {parseDate} from "./date";
-import {roundToCents, sumShared} from "./amount";
+import {PastNamesContext, PastNameType} from "./editExpense";
+import {parseDate, toDateString} from "./date";
+import {getCarriedCredits, getYearTotal, groupTotalsByMonth, MonthTotalType} from "./totals";
 import {downloadCsv} from "./csv";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faChartColumn, faFileArrowDown, faFileArrowUp, faTags} from '@fortawesome/free-solid-svg-icons'
 
 const MIN_YEAR = 1;
 const MAX_YEAR = 9999;
+
+// the server's totals and suggested names are fetched again this long after the last change, so a burst of changes
+// fetches them once
+const REFRESH_DELAY_MS = 300;
+
+const getYear = (expense: ExpenseType): number => parseDate(expense.date)[0];
+
+const fetchJson = <T,>(url: string): Promise<T> =>
+    fetch(url).then(response => {
+        if (!response.ok) {
+            throw new Error(`${url} answered ${response.status}`);
+        }
+        return response.json();
+    });
+
+// a year's expenses, January 1 to December 31
+export const fetchExpenses = (from: string, to: string): Promise<ExpenseType[]> =>
+    fetchJson(`api/expense?from=${from}&to=${to}`);
+
+const fetchYear = (year: number): Promise<ExpenseType[]> =>
+    fetchExpenses(toDateString(year, 0, 1), toDateString(year, 11, 31));
 
 function Calendar() {
     const [expenses, setExpenses] = useState<ExpenseType[]>([]);
@@ -29,26 +50,81 @@ function Calendar() {
     const [showCategories, setShowCategories] = useState<boolean>(false);
     const [showImport, setShowImport] = useState<boolean>(false);
 
-    const loadExpenses = (): void => {
-        fetch("api/expense/all")
-            .then(response => response.json())
-            .then(data => data._embedded.expenses)
-            .then((data: ExpenseType[]) => setExpenses(data));
+    // only the years being looked at are loaded: the year shown and the one before it, which the year chart
+    // compares with. Totals for every month come from the server, for the year headers and carried credits
+    const [monthTotals, setMonthTotals] = useState<MonthTotalType[]>([]);
+    const [pastNames, setPastNames] = useState<PastNameType[]>([]);
+    // goes up with every change to an expense, so the import preview can check its file again
+    const [expenseChanges, setExpenseChanges] = useState<number>(0);
+    // years loaded or on their way
+    const requestedYears = useRef<Set<number>>(new Set());
+    // for each year on its way, the changes that arrived since it was asked for (null for a delete), by expense id,
+    // so a reply that left them out doesn't undo them
+    const pendingChanges = useRef<Map<number, Map<string, ExpenseType | null>>>(new Map());
+
+    const loadYear = (year: number): void => {
+        requestedYears.current.add(year);
+        const changes = new Map<string, ExpenseType | null>();
+        pendingChanges.current.set(year, changes);
+        fetchYear(year).then(loaded => {
+            // a newer request for the same year has taken over
+            if (pendingChanges.current.get(year) !== changes) {
+                return;
+            }
+            pendingChanges.current.delete(year);
+            const yearExpenses = loaded.filter(expense => !changes.has(expense.id));
+            changes.forEach(change => {
+                if (change && getYear(change) === year) {
+                    yearExpenses.push(change);
+                }
+            });
+            setExpenses(prevExpenses => [...prevExpenses.filter(expense => getYear(expense) !== year), ...yearExpenses]);
+        }, error => {
+            // asked for again the next time the year is shown
+            if (pendingChanges.current.get(year) === changes) {
+                pendingChanges.current.delete(year);
+                requestedYears.current.delete(year);
+            }
+            console.error(error);
+        });
+    }
+
+    const loadTotals = (): void => {
+        fetchJson<MonthTotalType[]>("api/expense/totals").then(setMonthTotals, console.error);
+    }
+
+    const loadPastNames = (): void => {
+        fetchJson<PastNameType[]>("api/expense/names").then(setPastNames, console.error);
+    }
+
+    const refreshTimeout = useRef<number | undefined>(undefined);
+    const scheduleRefresh = (): void => {
+        setExpenseChanges(prev => prev + 1);
+        window.clearTimeout(refreshTimeout.current);
+        refreshTimeout.current = window.setTimeout(() => {
+            loadTotals();
+            loadPastNames();
+        }, REFRESH_DELAY_MS);
     }
 
     useEffect(() => {
-        loadExpenses();
+        loadTotals();
+        loadPastNames();
 
-        fetch("api/note/all")
-            .then(response => response.json())
-            .then(data => data._embedded.notes)
-            .then((data: NoteType[]) => setNotes(data));
+        fetchJson<{_embedded?: {notes?: NoteType[]}}>("api/note/all")
+            .then(data => setNotes(data._embedded?.notes ?? []), console.error);
 
-        fetch("api/category/all")
-            .then(response => response.json())
-            .then(data => data._embedded?.categories ?? [])
-            .then((data: CategoryType[]) => setCategories(data));
+        fetchJson<{_embedded?: {categories?: CategoryType[]}}>("api/category/all")
+            .then(data => setCategories(data._embedded?.categories ?? []), console.error);
+
+        return () => window.clearTimeout(refreshTimeout.current);
     }, [])
+
+    useEffect(() => {
+        [activeYear, activeYear - 1]
+            .filter(year => year >= MIN_YEAR && !requestedYears.current.has(year))
+            .forEach(loadYear);
+    }, [activeYear])
 
     // scroll once the selected year has rendered its months
     useEffect(() => {
@@ -58,23 +134,37 @@ function Calendar() {
         }
     }, [scrollTarget, activeYear])
 
-    // works from the latest state, so messages arriving close together don't overwrite each other
+    // works from the latest state, so messages arriving close together don't overwrite each other.
+    // An expense in a year that isn't loaded only changes the totals
     const onExpenseMessage = (newExpense: ExpenseType): void => {
-        setExpenses(prevExpenses => {
-            const newExpenses = [...prevExpenses];
-            const index = newExpenses.findIndex(expense => expense.id === newExpense.id);
-            if (index > -1) {
-                newExpenses[index] = newExpense;
-            } else {
-                newExpenses.push(newExpense);
-            }
-            return newExpenses;
-        });
+        const year = getYear(newExpense);
+        pendingChanges.current.forEach(changes => changes.set(newExpense.id, newExpense));
+        if (requestedYears.current.has(year)) {
+            setExpenses(prevExpenses => {
+                const newExpenses = [...prevExpenses];
+                const index = newExpenses.findIndex(expense => expense.id === newExpense.id);
+                if (index > -1) {
+                    newExpenses[index] = newExpense;
+                } else {
+                    newExpenses.push(newExpense);
+                }
+                return newExpenses;
+            });
+        }
+        scheduleRefresh();
     }
 
     const onExpenseDeleted = useCallback((id: string): void => {
+        pendingChanges.current.forEach(changes => changes.set(id, null));
         setExpenses(prevExpenses => prevExpenses.filter(expense => expense.id !== id));
+        scheduleRefresh();
     }, []);
+
+    // an import can add thousands of expenses, too many to send one by one, so the loaded years are loaded again
+    const onExpensesImported = (): void => {
+        requestedYears.current.forEach(loadYear);
+        scheduleRefresh();
+    }
 
     const onNoteMessage = (newNote: NoteType): void => {
         setNotes(prevNotes => {
@@ -115,6 +205,10 @@ function Calendar() {
         setCategories(prevCategories => prevCategories.filter(category => category.id !== fromId));
         setExpenses(prevExpenses => prevExpenses.map(expense =>
             expense.categoryId === fromId ? {...expense, categoryId: toId} : expense));
+        // a year on its way may have been read before the merge
+        Array.from(pendingChanges.current.keys()).forEach(loadYear);
+        setPastNames(prevNames => prevNames.map(pastName =>
+            pastName.categoryId === fromId ? {...pastName, categoryId: toId} : pastName));
     }
 
     // expands the month if it's collapsed, then scrolls to it
@@ -123,12 +217,20 @@ function Calendar() {
         setScrollTarget(`month-${year}-${month}`);
     }
 
-    // the year being viewed, oldest first
-    const onExportYear = (): void => {
-        const yearExpenses = expenses
-            .filter(expense => parseDate(expense.date)[0] === activeYear)
-            .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-        downloadCsv(`expenses-${activeYear}.csv`, yearExpenses, sortedCategories);
+    // every expense, oldest first, fetched when asked for since only a year or two are loaded
+    const onExport = (): void => {
+        fetchJson<{_embedded: {expenses: ExpenseType[]}}>("api/expense/all")
+            .then(data => {
+                const allExpenses = data._embedded.expenses
+                    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+                const today = new Date();
+                downloadCsv(`expenses-${toDateString(today.getFullYear(), today.getMonth(), today.getDate())}.csv`,
+                    allExpenses, sortedCategories);
+            })
+            .catch(error => {
+                console.error(error);
+                window.alert("Couldn't export the expenses. Please try again.");
+            });
     }
 
     const onSelectChartMonth = useCallback((month: number): void => {
@@ -139,8 +241,7 @@ function Calendar() {
     const messageHandlers: {[topic: string]: (payload: any) => void} = {
         "/topic/expense": payload => onExpenseMessage(payload.expense),
         "/topic/expense/deleted": payload => onExpenseDeleted(payload.id),
-        // an import can add thousands of expenses, too many to send one by one, so everything is loaded again
-        "/topic/expense/imported": () => loadExpenses(),
+        "/topic/expense/imported": () => onExpensesImported(),
         "/topic/note": payload => onNoteMessage(payload.note),
         "/topic/category": payload => onCategoryMessage(payload.category),
         "/topic/category/merged": payload => onCategoryMerged(payload.fromId, payload.toId),
@@ -153,12 +254,12 @@ function Calendar() {
         return previousExpensesByDate.current;
     }, [expenses]);
     const notesByMonth = useMemo(getNotesByMonth, [notes]);
-    const credits = useMemo(() => getCarriedCredits(expensesByDate, activeYear), [expensesByDate, activeYear]);
+    const totalsByMonth = useMemo(() => groupTotalsByMonth(monthTotals), [monthTotals]);
+    const credits = useMemo(() => getCarriedCredits(totalsByMonth, activeYear), [totalsByMonth, activeYear]);
     // always offer the current year and the year being viewed, even when they have no expenses
-    const years = Array.from(new Set([...expensesByDate.keys(), new Date().getFullYear(), activeYear]));
+    const years = Array.from(new Set([...totalsByMonth.keys(), new Date().getFullYear(), activeYear]));
     years.sort((a, b) => a - b);
     const sortedCategories = useMemo(() => [...categories].sort((a, b) => a.name.localeCompare(b.name)), [categories]);
-    const pastNames = useMemo(() => getPastNames(expenses), [expenses]);
 
     return (
         <CategoriesContext.Provider value={sortedCategories}>
@@ -173,7 +274,7 @@ function Calendar() {
                 <YearHeader
                     key={year}
                     year={year}
-                    expenses={expensesByDate.get(year)}
+                    total={getYearTotal(totalsByMonth.get(year))}
                     isActive={year === activeYear}
                     setActiveYear={setActiveYear}/>)}
             <button className="year-nav" title="Next year" disabled={activeYear >= MAX_YEAR} onClick={() => setActiveYear(activeYear + 1)}>&rsaquo;</button>
@@ -183,14 +284,14 @@ function Calendar() {
             <span className={`panel-button ${showCategories ? "active" : ""}`} onClick={() => setShowCategories(!showCategories)}>
                 <FontAwesomeIcon icon={faTags} size="sm"/>Categories
             </span>
-            <span className="panel-button" title={`Download ${activeYear}'s expenses as a CSV file`} onClick={onExportYear}>
+            <span className="panel-button" title="Download every expense as a CSV file" onClick={onExport}>
                 <FontAwesomeIcon icon={faFileArrowDown} size="sm"/>Export CSV
             </span>
             <span className={`panel-button ${showImport ? "active" : ""}`} title="Add expenses from a file made by Export CSV" onClick={() => setShowImport(!showImport)}>
                 <FontAwesomeIcon icon={faFileArrowUp} size="sm"/>Import CSV
             </span>
-            {showImport && <ImportCsv expenses={expenses}/>}
-            {showCategories && <Categories expenses={expenses}/>}
+            {showImport && <ImportCsv expenseChanges={expenseChanges}/>}
+            {showCategories && <Categories/>}
             {showYearChart &&
                 <YearChart
                     year={activeYear}
@@ -211,28 +312,6 @@ function Calendar() {
 }
 
 type ExpensesByDate = Map<number, Map<number, Map<number, ExpenseType[]>>>;
-
-// A month whose shared expenses come to less than zero (more came in than went out) carries that credit into the
-// next month's Each, and only there. A credit the next month doesn't use up carries on again, so it's never lost,
-// and months with no expenses pass it straight through. Returns the credit carried into each month of the year,
-// as a negative amount, for months that have one
-const getCarriedCredits = (expensesByDate: ExpensesByDate, year: number): Map<number, number> => {
-    const credits = new Map<number, number>();
-    const firstYear = Math.min(...expensesByDate.keys());
-    if (!Number.isFinite(firstYear) || firstYear > year) {
-        return credits;
-    }
-    let credit = 0;
-    for (let y = firstYear; y <= year; y++) {
-        for (let month = 0; month < 12; month++) {
-            if (y === year && credit < 0) {
-                credits.set(month, credit);
-            }
-            credit = Math.min(0, roundToCents(credit + sumShared(expensesByDate.get(y)?.get(month))));
-        }
-    }
-    return credits;
-}
 
 const isSameArray = <T,>(a: T[], b: T[]): boolean => a.length === b.length && a.every((item, i) => item === b[i]);
 

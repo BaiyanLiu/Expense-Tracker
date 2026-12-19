@@ -20,8 +20,6 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor(onConstructor = @__({@Autowired}))
 public class ExpenseImportService {
-    // the length of the name column
-    private static final int MAX_NAME_LENGTH = 255;
     private static final int MAX_ROWS = 50000;
 
     private final ExpenseRepository expenseRepository;
@@ -76,7 +74,7 @@ public class ExpenseImportService {
                 throw new ImportException(rowLabel + "category not found.");
             }
 
-            Expense expense = new Expense(row.date(), name.substring(0, Math.min(name.length(), MAX_NAME_LENGTH)), categoryId, row.amount());
+            Expense expense = new Expense(row.date(), name.substring(0, Math.min(name.length(), Expense.MAX_NAME_LENGTH)), categoryId, row.amount());
             expense.setNote(row.note() == null || row.note().isBlank() ? null : row.note().trim());
             expense.setPersonal(row.personal());
             expenses.add(expense);

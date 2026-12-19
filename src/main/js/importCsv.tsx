@@ -1,9 +1,9 @@
 'use strict';
 
 import React, {useEffect, useMemo, useState} from "react";
-import {ExpenseType} from "./calendar";
+import {ExpenseType, fetchExpenses} from "./calendar";
 import {CategoryName, CategoryOptions, useCategories} from "./categories";
-import {amountClass, formatAmount, roundToCents} from "./amount";
+import {amountClass, formatAmount, plural, roundToCents} from "./amount";
 import {PERSONAL_TYPE} from "./csv";
 import {findDuplicates, ImportRow, readExport} from "./csvImport";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
@@ -18,15 +18,14 @@ const UNKNOWN_CATEGORY_NAME = "unknown";
 // kept the same between renders, so the duplicate check isn't redone while no file is chosen
 const NO_ROWS: ImportRow[] = [];
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 type LoadedFile = {
     fileName: string,
     rows: ImportRow[],
 }
 
-function ImportCsv({expenses}: {
-    expenses: ExpenseType[]
+function ImportCsv({expenseChanges}: {
+    // goes up whenever an expense is added, changed or removed, so the file is checked again
+    expenseChanges: number
 }) {
 
     const categories = useCategories();
@@ -54,6 +53,7 @@ function ImportCsv({expenses}: {
         }
         chosen.text().then(text => {
             const rows = readExport(text);
+            setSaved(undefined);
             setFile(typeof rows === "string" ? undefined : {fileName: chosen.name, rows});
             setMessage(typeof rows === "string" ? rows : undefined);
             setOverrides(new Map());
@@ -62,8 +62,25 @@ function ImportCsv({expenses}: {
     }
 
     const rows = file?.rows ?? NO_ROWS;
-    // also checked against expenses added since the file was chosen
-    const duplicates = useMemo(() => findDuplicates(rows, expenses), [rows, expenses]);
+    // the saved expenses between the file's first and last dates, fetched for the duplicate check since the page
+    // only has the years being looked at; undefined until they arrive
+    const [saved, setSaved] = useState<ExpenseType[] | undefined>(undefined);
+    useEffect(() => {
+        const dates = rows.filter(row => !row.error).map(row => row.date!).sort();
+        if (dates.length === 0) {
+            setSaved([]);
+            return;
+        }
+        let isCurrent = true;
+        fetchExpenses(dates[0], dates[dates.length - 1]).then(
+            expenses => isCurrent && setSaved(expenses),
+            () => isCurrent && setMessage("Couldn't check which rows are already saved. Choose the file again to retry."));
+        return () => {
+            isCurrent = false;
+        };
+    // also checked again when expenses are added since the file was chosen
+    }, [rows, expenseChanges])
+    const duplicates = useMemo(() => findDuplicates(rows, saved ?? []), [rows, saved]);
 
     const categoryIdsByName = useMemo(() =>
         new Map(categories.map(category => [category.name.toLowerCase(), category.id])), [categories]);
@@ -96,7 +113,8 @@ function ImportCsv({expenses}: {
     const needsDefaultCategory = included.some(row => !hasCategoryName(row));
     const errorCount = rows.filter(row => row.error).length;
     const skippedDuplicateCount = rows.filter(row => duplicates.has(row.line) && !isIncluded(row)).length;
-    const canImport = included.length > 0 && (!needsDefaultCategory || defaultCategoryId !== undefined) && !isSaving;
+    const isChecking = saved === undefined;
+    const canImport = included.length > 0 && (!needsDefaultCategory || defaultCategoryId !== undefined) && !isSaving && !isChecking;
 
     const onToggle = (row: ImportRow): void => {
         setOverrides(prev => new Map(prev).set(row.line, !isIncluded(row)));
@@ -214,7 +232,7 @@ function ImportCsv({expenses}: {
                     </div>
 
                     <span className={`${canImport ? "save" : "disabled"}-button`} onClick={onImport}>
-                        {isSaving ? "Importing..." : `Import ${plural(included.length, "expense")}`}
+                        {isSaving ? "Importing..." : isChecking ? "Checking for saved rows..." : `Import ${plural(included.length, "expense")}`}
                     </span>
                 </>}
         </div>

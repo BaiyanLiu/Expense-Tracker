@@ -4,7 +4,7 @@ import React, {useEffect, useMemo, useRef, useState} from "react";
 import Week from "./week";
 import CategorySummary from "./categorySummary";
 import {ExpenseType, NoteType} from "./calendar";
-import {amountClass, formatAmount, halveAmount, roundToCents, sumAmounts, sumShared} from "./amount";
+import {amountClass, formatAmount, halveAmount, roundToCents, sumMonth, sumShared} from "./amount";
 import {toDate} from "./date";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faChartPie, faChevronDown, faChevronRight, faCircleCheck, faCircleXmark} from '@fortawesome/free-solid-svg-icons'
@@ -97,13 +97,6 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
         return weeks;
     }
 
-    const getTotal = (): number => {
-        let total = 0;
-        expenses?.forEach(date => total += sumAmounts(date));
-        return roundToCents(total);
-    }
-
-
     const saveNote = (data: any, onSavedHandler: () => void): void => {
         const payload = {
             ...note,
@@ -154,7 +147,7 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
     }
 
     const weeks = useMemo(getWeeks, [year, month]);
-    const total = getTotal();
+    const total = sumMonth(expenses);
     // personal expenses are left out of the split, and a credit from earlier months comes off it
     const sharedTotal = sumShared(expenses);
     const half = halveAmount(roundToCents(sharedTotal + carriedCredit));

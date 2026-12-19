@@ -14,6 +14,9 @@ import java.time.LocalDate;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(indexes = {@Index(name = "date", columnList = "date")})
 public class Expense {
+    // the length of the name column
+    public static final int MAX_NAME_LENGTH = 255;
+
     @GeneratedValue @Id private long id;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate date;

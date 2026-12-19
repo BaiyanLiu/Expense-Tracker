@@ -17,6 +17,9 @@ body {
 
 .year-header {
   .button();
+  // clickable, but the year and its total stay selectable for copying
+  -webkit-user-select: text;
+  user-select: text;
   display: inline-block;
   line-height: 1.2;
   padding: 5px;

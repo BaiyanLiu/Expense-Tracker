@@ -1,9 +1,9 @@
 'use strict';
 
 import React, {useContext, useEffect, useRef, useState} from "react";
-import {ExpenseType} from "./calendar";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faFloppyDisk} from '@fortawesome/free-solid-svg-icons'
+import {plural} from "./amount";
 
 export type CategoryType = {
     id: number,
@@ -60,11 +60,8 @@ const reportFailure = (response: Response, action: string): void => {
     }
 }
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-function CategoryRow({category, expenses}: {
-    category: CategoryType,
-    expenses: ExpenseType[]
+function CategoryRow({category}: {
+    category: CategoryType
 }) {
 
     const categories = useCategories();
@@ -133,18 +130,22 @@ function CategoryRow({category, expenses}: {
             return;
         }
 
-        const expenseCount = expenses.filter(expense => expense.categoryId === category.id).length;
-        const message = `Move ${plural(expenseCount, "expense")} from ${category.name} to ${target.name}, ` +
-            `then remove ${category.name}?`;
-        if (!window.confirm(message)) {
-            return;
-        }
-
-        fetch("api/category/merge", {
-            method: "POST",
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({fromId: category.id, toId: target.id}),
-        }).then(response => reportFailure(response, "merge the categories"));
+        // counted by the server, since only the years being looked at are loaded here
+        fetch(`api/expense/count?categoryId=${category.id}`)
+            .then(response => response.ok ? response.json() : Promise.reject())
+            .then((expenseCount: number) => {
+                const message = `Move ${plural(expenseCount, "expense")} from ${category.name} to ${target.name}, ` +
+                    `then remove ${category.name}?`;
+                if (!window.confirm(message)) {
+                    return;
+                }
+                fetch("api/category/merge", {
+                    method: "POST",
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({fromId: category.id, toId: target.id}),
+                }).then(response => reportFailure(response, "merge the categories"));
+            })
+            .catch(() => window.alert("Couldn't merge the categories. Please try again."));
     }
 
     return (
@@ -179,9 +180,7 @@ function CategoryRow({category, expenses}: {
     );
 }
 
-function Categories({expenses}: {
-    expenses: ExpenseType[]
-}) {
+function Categories() {
 
     const categories = useCategories();
     const getNextColor = (): string =>
@@ -225,8 +224,7 @@ function Categories({expenses}: {
                 {categories.map(category =>
                     <CategoryRow
                         key={category.id}
-                        category={category}
-                        expenses={expenses}/>)}
+                        category={category}/>)}
                 <tr className="add">
                     <td>
                         <input

@@ -2,6 +2,9 @@
 
 .expense {
   .button();
+  // an expense row opens its edit form on click, but its name and amount stay selectable for copying
+  -webkit-user-select: text;
+  user-select: text;
   // colored by the expense's category (set inline)
   border-left: 3px solid transparent;
   display: grid;

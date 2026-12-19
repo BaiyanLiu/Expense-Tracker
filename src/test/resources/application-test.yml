@@ -1,0 +1,7 @@
+# An in-memory H2 database for the tests, set up like the embedded profile so queries behave as on Postgres
+spring:
+  datasource:
+    url: jdbc:h2:mem:expensetracker-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;NON_KEYWORDS=YEAR,MONTH
+    username: sa
+    password:
+  jpa.hibernate.ddl-auto: create-drop

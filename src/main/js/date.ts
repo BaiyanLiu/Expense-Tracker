@@ -1,5 +1,3 @@
-import {ExpenseType} from "./calendar";
-
 // expense dates are "YYYY-MM-DD" strings; read them directly so the browser's timezone can't shift them.
 // Returns [year, month number (1-12), date]. Slicing is several times faster than split, which adds up
 // because every expense is regrouped whenever one changes
@@ -22,6 +20,3 @@ export const toDate = (year: number, month: number, date: number): Date => {
     return result;
 }
 
-// dates sort correctly as text, and comparing directly is cheaper than localeCompare
-export const byNewestFirst = (a: ExpenseType, b: ExpenseType): number =>
-    a.date < b.date ? 1 : a.date > b.date ? -1 : 0;

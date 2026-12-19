@@ -56,4 +56,12 @@ Add the `dev` profile (e.g. `dev,embedded`) to start from sample data. It recrea
 
 While working on the frontend, `npm run watch` rebuilds the bundle on save.
 
+### Tests
+
+```
+./mvnw test
+```
+
+runs the API tests (`src/test/java`, on an in-memory H2 database) and the frontend tests (`src/test/js`, with Vitest). `npm test` runs just the frontend ones.
+
 > The app has no login and exposes all actuator endpoints, so keep it on localhost or behind authentication.
