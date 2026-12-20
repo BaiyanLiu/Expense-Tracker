@@ -18,8 +18,8 @@ function Expense({expense, onDeleted}: {
         <div>
             <div
                 className="expense"
-                title={[category.name, expense.personal && "Personal", expense.note].filter(Boolean).join("\n")}
-                style={{borderLeftColor: category.color}}
+                title={[expense.name, category.name, expense.personal && "Personal", expense.note].filter(Boolean).join("\n")}
+                style={{"--category-color": category.color} as React.CSSProperties}
                 onClick={() => setIsEditing(!isEditing)}>
                 <span className="name">{expense.name}</span>
                 <span className={`amount ${amountClass(expense.amount)}`}>

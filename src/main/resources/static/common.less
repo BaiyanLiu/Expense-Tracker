@@ -2,29 +2,63 @@
 @primary-background-color: #000000;
 @disabled-color: darken(@primary-color, 80%);
 
-@neutral-color: #0000ff;
-@neutral-color-dark: darken(@neutral-color, 20%);
+// near-black layers: day cells and fields sit just above the page, open forms a step above that
+@surface-color: #0c0c0e;
+@raised-color: #17171b;
+// cell and button outlines, and the softer one for fields and dividers
+@line-color: #a1a1aa;
+@line-soft-color: #3f3f46;
 
-@negative-color: #ff0000;
-@negative-color-dark: darken(@negative-color, 20%);
-@negative-color-darker: darken(@negative-color-dark, 10%);
-@negative-color-light: lighten(@negative-color, 40%);
+@font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+@ease-out: cubic-bezier(.2, .8, .2, 1);
+@ease-spring: cubic-bezier(.3, 1.6, .5, 1);
 
-@positive-color: #00ff00;
-@positive-color-dark: darken(@positive-color, 20%);
-@positive-color-darker: darken(@positive-color-dark, 10%);
+// deep blues kept as dark as before, so white text on them keeps its contrast
+@neutral-color: #2639c9;
+@neutral-color-dark: #101a85;
+@day-header-color: #121e8c;
+
+@negative-color: #ff4545;
+@negative-color-dark: #9e1d1d;
+@negative-color-darker: #6a1010;
+@negative-color-light: fade(@negative-color, 22%);
+
+@positive-color: #22ee66;
+@positive-color-dark: #11893d;
+@positive-color-darker: #0a6129;
+
+input, select, textarea {
+  .field();
+}
 
 input {
-  .border();
-
   &.invalid {
     background-color: @negative-color-light;
+    border-color: @negative-color;
   }
 }
 
-select {
-  .border();
-  background-color: @primary-color;
+input[type=checkbox] {
+  accent-color: @positive-color-darker;
+}
+
+// dark fields with a soft outline that turns white while in use
+.field() {
+  background-color: @surface-color;
+  border: 1px solid @line-soft-color;
+  border-radius: 6px;
+  color: @primary-color;
+  font-family: inherit;
+  transition: border-color 150ms;
+
+  &::placeholder {
+    color: #8b8b93;
+  }
+
+  &:focus {
+    border-color: @primary-color;
+    outline: none;
+  }
 }
 
 // clicking a button, even a quick double click, shouldn't highlight its label or the text around it
@@ -49,43 +83,75 @@ input[type=checkbox], label:has(input[type=checkbox]) {
 }
 
 .border {
-  border: 1px solid @primary-color;
-  border-radius: 5px;
+  border: 1px solid @line-color;
+  border-radius: 8px;
 }
 
 .button-with-border {
   .button();
   .border();
+  transition: background-color 150ms, color 150ms, border-color 150ms, transform 100ms;
+
+  &:hover {
+    background-color: @raised-color;
+  }
+
+  // a light press, so a click feels like it landed
+  &:active {
+    transform: scale(.95);
+  }
+}
+
+// the filled action buttons in forms and panels: a soft gloss on top and a shadow underneath
+.action-button() {
+  align-items: center;
+  background-image: linear-gradient(180deg, fade(@primary-color, 16%), fade(@primary-color, 0%) 60%);
+  border: 1px solid fade(@primary-color, 22%);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 fade(@primary-color, 22%), 0 1px 3px fade(@primary-background-color, 90%);
+  display: flex;
+  font-weight: 600;
+  gap: 4px;
+  justify-content: center;
+
+  &:hover {
+    filter: brightness(1.25);
+  }
+
+  &:active {
+    background-image: none;
+    box-shadow: inset 0 1px 3px fade(@primary-background-color, 60%);
+  }
 }
 
 // colors for the action buttons in forms and panels
 .save-button-colors() {
+  .action-button();
   background-color: @positive-color-darker;
-
-  &:hover {
-    background-color: @positive-color-dark;
-  }
 }
 
 .cancel-button-colors() {
+  .action-button();
   background-color: @neutral-color-dark;
-
-  &:hover {
-    background-color: @neutral-color;
-  }
 }
 
 .delete-button-colors() {
+  .action-button();
   background-color: @negative-color-darker;
-
-  &:hover {
-    background-color: @negative-color-dark;
-  }
 }
 
 .disabled-button-colors() {
+  .action-button();
   background-color: @disabled-color;
   cursor: not-allowed;
+
+  &:hover {
+    filter: none;
+  }
+
+  &:active {
+    transform: none;
+  }
 }
 
 .positive-text {
@@ -113,4 +179,11 @@ input[type=checkbox], label:has(input[type=checkbox]) {
 .three-columns {
   display: grid;
   grid-template-columns: auto auto auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

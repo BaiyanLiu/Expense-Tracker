@@ -7,10 +7,10 @@ import {ExpenseType, NoteType} from "./calendar";
 import {amountClass, formatAmount, halveAmount, roundToCents, sumMonth, sumShared} from "./amount";
 import {toDate} from "./date";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
-import {faChartPie, faChevronDown, faChevronRight, faCircleCheck, faCircleXmark} from '@fortawesome/free-solid-svg-icons'
+import {faChartPie, faChevronRight, faCircleCheck, faCircleXmark} from '@fortawesome/free-solid-svg-icons'
 
 // matches the slide transition on .month-body in main.less
-const SLIDE_MS = 200;
+const SLIDE_MS = 300;
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -29,6 +29,8 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
 }) {
 
     const [paid, setPaid] = useState<boolean>(false);
+    // counts the user's own Paid toggles, so the pill pops for those and not when a note loads
+    const [paidToggles, setPaidToggles] = useState<number>(0);
     const [noteText, setNoteText] = useState<string>("");
     const [noteChanged, setNoteChanged] = useState<boolean>(false);
     const [showSummary, setShowSummary] = useState<boolean>(false);
@@ -121,7 +123,10 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
     }
 
     const onPaidChanged = (): void => {
-        saveNote({paid: !paid}, () => setPaid(!paid));
+        saveNote({paid: !paid}, () => {
+            setPaid(!paid);
+            setPaidToggles(toggles => toggles + 1);
+        });
     }
 
     const onNoteChanged = (e: React.ChangeEvent<HTMLInputElement>): void => {
@@ -161,7 +166,8 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
             {/* the header line is a flex row so the title, Paid, the note box and By Category share one center line */}
             <div className="month-header">
             <h3 title={collapsed ? "Show month" : "Hide month"} onClick={() => setCollapsed(!collapsed)}>
-                <FontAwesomeIcon className="collapse-icon" icon={collapsed ? faChevronRight : faChevronDown} size="xs"/>
+                {/* one chevron, turned by CSS while the month is open */}
+                <FontAwesomeIcon className="collapse-icon" icon={faChevronRight}/>
                 {MONTH_NAMES[month]} -&nbsp;
                 <span className={amountClass(total)}>{formatAmount(total)}</span>
                 <span className="half-amount" title={halfTitle}>
@@ -173,7 +179,10 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
             <span className="header-controls">
             {total > 0 &&
                 <span className="note">
-                    <span className={`button ${paid ? "positive" : "negative"}-text`} onClick={onPaidChanged}>
+                    <span
+                        key={paidToggles}
+                        className={`button paid ${paid ? "positive" : "negative"}-text ${paidToggles > 0 ? "pop" : ""}`}
+                        onClick={onPaidChanged}>
                         <FontAwesomeIcon icon={paid ? faCircleCheck : faCircleXmark} size="sm"/>Paid
                     </span>
                     {paid &&
@@ -210,6 +219,7 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
                 {weeks.map((week, index) =>
                     <Week
                         key={index}
+                        weekIndex={index}
                         year={year}
                         month={month}
                         week={week}

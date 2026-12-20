@@ -5,14 +5,39 @@
   // an expense row opens its edit form on click, but its name and amount stay selectable for copying
   -webkit-user-select: text;
   user-select: text;
-  // colored by the expense's category (set inline)
-  border-left: 3px solid transparent;
-  display: grid;
-  grid-template-columns: auto auto;
-  padding: 2px 2px 2px 4px;
+  align-items: center;
+  border-radius: 4px;
+  display: flex;
+  font-size: 14px;
+  gap: 6px;
+  padding: 2px 6px;
+  transition: background-color 150ms;
 
+  &:hover {
+    background-color: @raised-color;
+  }
+
+  // a rounded bar in the expense's category color (set inline as --category-color)
+  &::before {
+    align-self: stretch;
+    background-color: var(--category-color, transparent);
+    border-radius: 3px;
+    content: "";
+    flex: none;
+    width: 4px;
+  }
+
+  // a long name is cut short with an ellipsis; hovering the row shows it in full
   .name {
+    flex: 1;
+    overflow: hidden;
     text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .amount {
+    flex: none;
   }
 
   .amount {
@@ -21,50 +46,90 @@
 }
 
 .edit-expense {
-  .border();
+  animation: edit-expense-in 220ms @ease-out;
+  background-color: @raised-color;
+  border: 1px solid @line-color;
+  border-radius: 6px;
+  display: grid;
+  gap: 4px;
   margin: 2px;
+  padding: 5px;
+  transform-origin: top;
 
-  & input, select {
-    margin: 2px;
+  // folds back up before the form is removed
+  &.closing {
+    animation: edit-expense-out 150ms ease-in forwards;
   }
 
-  & input, & textarea {
-    width: calc(100% - 10px);
+  & input, select, textarea {
+    background-color: @primary-background-color;
+    box-sizing: border-box;
+    margin: 0;
+    width: 100%;
+  }
+
+  & input[type=text], select {
+    height: 28px;
+    padding: 0 8px;
   }
 
   // browsers give text areas their own default font, so spell it out for every field
   & input, & select, & textarea {
     font-family: inherit;
-    font-size: 13.3333px;
+    font-size: 13px;
   }
 
   & textarea {
-    margin: 2px;
+    padding: 5px 8px;
     resize: vertical;
   }
 
-  & select {
-    width: calc(100% - 4px);
-  }
-
   .personal {
+    align-items: center;
     cursor: pointer;
-    display: block;
-    font-size: 13.3333px;
-    margin: 2px;
+    display: flex;
+    font-size: 13px;
+    gap: 6px;
     text-align: left;
 
     & input {
       cursor: pointer;
-      margin: 0 4px 0 0;
-      vertical-align: middle;
+      height: auto;
+      margin: 0;
       width: auto;
     }
   }
 
+  // Cancel, Save and Delete share one line, each as wide as its label needs plus an even share of what's left,
+  // so the longer Confirm still fits
+  .buttons {
+    display: flex;
+    gap: 3px;
+    margin-top: 2px;
+
+    & > div {
+      flex: 1 1 auto;
+      gap: 3px;
+      min-width: 0;
+    }
+  }
+
   .cancel-button, .save-button, .delete-button, .disabled-button {
-    .button-with-border();
-    margin: 2px;
+    .button();
+    font-size: 12px;
+    height: 28px;
+    overflow: hidden;
+    padding: 0 2px;
+    transition: transform 100ms, filter 150ms;
+    white-space: nowrap;
+
+    & svg {
+      flex: none;
+    }
+
+    &:active {
+      transform: scale(.95);
+    }
   }
 
   .cancel-button {
@@ -77,6 +142,11 @@
 
   .delete-button {
     .delete-button-colors();
+
+    // waiting for the second click
+    &.confirming {
+      animation: delete-armed 800ms ease-in-out infinite alternate;
+    }
   }
 
   .disabled-button {
@@ -84,14 +154,35 @@
   }
 }
 
-// floats under the name input in the same white box style; drawn on the page body, so it sits outside .edit-expense
+@keyframes edit-expense-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(.92);
+  }
+}
+
+@keyframes edit-expense-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(.92);
+  }
+}
+
+@keyframes delete-armed {
+  to {
+    filter: brightness(1.5);
+  }
+}
+
+// floats under the name input; drawn on the page body, so it sits outside .edit-expense
 .name-suggestions {
-  .border();
-  background-color: @primary-color;
-  box-shadow: 0 2px 6px fade(@primary-background-color, 50%);
+  background-color: @raised-color;
+  border: 1px solid @line-color;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px fade(@primary-background-color, 70%);
   box-sizing: border-box;
-  color: @primary-background-color;
-  font-size: 13.3333px;
+  color: @primary-color;
+  font-size: 13px;
   overflow: hidden;
   position: absolute;
   text-align: left;
@@ -101,7 +192,7 @@
 .name-suggestion {
   .button();
   overflow: hidden;
-  padding: 1px 4px 1px 2px;
+  padding: 3px 8px;
   text-overflow: ellipsis;
   white-space: nowrap;
 

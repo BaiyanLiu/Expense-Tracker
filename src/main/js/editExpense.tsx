@@ -173,6 +173,8 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
     const [isPersonal, setIsPersonal] = useState<boolean>(expense?.personal ?? false);
     // the first click on the delete button turns it into a confirm button, the second deletes
     const [isConfirmingDelete, setIsConfirmingDelete] = useState<boolean>(false);
+    // set while the form folds away; it's removed once that animation ends
+    const [isClosing, setIsClosing] = useState<boolean>(false);
     // set while a save or delete is on its way, so a double click or a held Enter doesn't send it twice
     const isSending = useRef<boolean>(false);
     const pastNames = usePastNames();
@@ -183,6 +185,15 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
             setCategoryId(expense?.categoryId ?? categories[0]?.id);
         }
     }, [categories])
+
+    // with reduced motion there's no animation to wait for, so the form goes at once
+    const close = (): void => {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            closeForm();
+        } else {
+            setIsClosing(true);
+        }
+    }
 
     const onNameChanged = (value: string): void => {
         setName(value);
@@ -240,7 +251,7 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
             fetch("api/expense", request).then(response => {
                 isSending.current = false;
                 if (response.ok) {
-                    closeForm();
+                    close();
                 } else {
                     window.alert("Couldn't save the expense. Please try again.");
                 }
@@ -286,7 +297,7 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
             return;
         }
         if (e.key === "Escape") {
-            closeForm();
+            close();
         } else if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) {
             e.preventDefault();
             onSave();
@@ -294,7 +305,10 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
     }
 
     return (
-        <div className="edit-expense" onKeyDown={onKeyDown}>
+        <div
+            className={`edit-expense ${isClosing ? "closing" : ""}`}
+            onKeyDown={onKeyDown}
+            onAnimationEnd={e => isClosing && e.target === e.currentTarget && closeForm()}>
             <NameInput value={name} isValid={isNameValid} onChange={onNameChanged}/>
 
             <select
@@ -326,8 +340,8 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
                 Personal
             </label>
 
-            <div className={`${onDeleted ? "three" : "two"}-columns`}>
-                <div className="cancel-button" onClick={closeForm}>
+            <div className={`buttons ${onDeleted ? "with-delete" : ""}`}>
+                <div className="cancel-button" onClick={close}>
                     <FontAwesomeIcon icon={faRotateLeft} size="xs"/>Cancel
                 </div>
                 <div className={`${isSaveEnabled ? "save" : "disabled"}-button`} onClick={onSave}>
@@ -335,10 +349,11 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
                 </div>
                 {onDeleted &&
                     <div
-                        className="delete-button"
+                        className={`delete-button ${isConfirmingDelete ? "confirming" : ""}`}
                         title={isConfirmingDelete ? "Click again to delete" : "Delete"}
                         onClick={onDelete}>
                         <FontAwesomeIcon icon={isConfirmingDelete ? faCheck : faTrashCan} size="xs"/>
+                        {isConfirmingDelete ? "Confirm" : "Delete"}
                     </div>}
             </div>
         </div>

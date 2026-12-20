@@ -3,10 +3,16 @@
 body {
   background-color: @primary-background-color;
   color: @primary-color;
-  font-family: Arial, sans-serif;
+  font-family: @font-family;
+  // even-width digits, so amounts line up down a column
+  font-feature-settings: "tnum" 1;
 }
 
-.header {
+h1.header {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  margin: 28px 0 24px;
   text-align: center;
 }
 
@@ -20,14 +26,21 @@ body {
   // clickable, but the year and its total stay selectable for copying
   -webkit-user-select: text;
   user-select: text;
+  border-radius: 8px;
   display: inline-block;
+  font-weight: 600;
+  letter-spacing: -.01em;
   line-height: 1.2;
-  padding: 5px;
+  padding: 6px 12px;
+  transition: background-color 200ms, color 200ms;
   vertical-align: middle;
+
+  &:hover {
+    background-color: @raised-color;
+  }
 
   &.active {
     background-color: @primary-color;
-    border-radius: 5px;
     color: @primary-background-color;
   }
 }
@@ -37,20 +50,22 @@ body {
   background-color: @primary-background-color;
   color: @primary-color;
   font-size: 1.5em;
-  line-height: 1.2;
+  height: 40px;
+  line-height: 1;
   margin: 0 5px;
-  // 4px plus the 1px border matches the year header's 5px padding
-  padding: 4px 8px;
   vertical-align: middle;
+  width: 40px;
 
   &:disabled {
+    background-color: @primary-background-color;
     cursor: default;
     opacity: 0.3;
+    transform: none;
   }
 }
 
-// one day column of the month table, plus its 1px padding each side and the table's 2px border spacing
-@day-width: 175px;
+// one day column of the month table, plus its 1px border each side and the table's 2px border spacing
+@day-width: 195px;
 @month-width: 7 * (@day-width + 2px) + 8 * 2px;
 
 .month {
@@ -62,6 +77,12 @@ body {
   .month-header {
     align-items: center;
     display: flex;
+    min-height: 48px;
+  }
+
+  // a thin divider between months
+  & + .month {
+    border-top: 1px solid @line-soft-color;
   }
 
   .header-controls, .note {
@@ -74,24 +95,41 @@ body {
     align-items: center;
     cursor: pointer;
     display: flex;
-    margin: 8px 0;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin: 0;
 
     // the "(Each ...)" half amount sits a bit darker than the month total
     .half-amount {
+      font-weight: 500;
       opacity: 0.7;
+    }
+
+    &:hover .collapse-icon {
+      background-color: @raised-color;
     }
   }
 
+  // a chevron that turns to point down while the month is open
   .collapse-icon {
+    border-radius: 6px;
+    box-sizing: border-box;
+    height: 22px;
     margin-right: 8px;
-    width: 10px;
+    padding: 6px;
+    transition: transform 250ms @ease-out, background-color 150ms;
+    width: 22px;
   }
 
-  // slides open by growing its single grid row from 0fr to 1fr; keep the 200ms in step with SLIDE_MS in month.tsx
+  &:not(.collapsed) .collapse-icon {
+    transform: rotate(90deg);
+  }
+
+  // slides open by growing its single grid row from 0fr to 1fr; keep the 300ms in step with SLIDE_MS in month.tsx
   .month-body {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 200ms ease;
+    transition: grid-template-rows 300ms @ease-out;
 
     &.open {
       grid-template-rows: 1fr;
@@ -102,9 +140,15 @@ body {
     min-height: 0;
     overflow: hidden;
 
-    // the space the header margin used to give an open month
+    // the space below an open month's last week
     & > table {
-      margin-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    // seven equal day columns, whatever is in them
+    & > table:not(.category-summary) {
+      table-layout: fixed;
+      width: 100%;
     }
   }
 
@@ -129,31 +173,71 @@ body {
   }
 
   & th, td {
-    padding: 1px;
+    padding: 0;
     text-align: center;
     width: @day-width;
   }
 
+  & th {
+    // the padding stays inside the day width, so the header row keeps the columns as wide as the days
+    box-sizing: border-box;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 2px 8px;
+    text-align: left;
+  }
+
   .note {
-    margin-left: 10px;
+    margin-left: 12px;
 
     .text {
-      margin-left: 10px;
+      margin-left: 12px;
+    }
+
+    .text input {
+      font-size: 14px;
+      height: 32px;
+      padding: 0 12px;
+      width: 300px;
+    }
+  }
+
+  // a pill outlined in its own color, which pops when toggled
+  .paid {
+    align-items: center;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: 13px;
+    font-weight: 600;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    transition: color 200ms, transform 100ms;
+
+    &.pop {
+      animation: paid-pop 350ms @ease-spring;
+    }
+
+    &:active {
+      transform: scale(.95);
     }
   }
 
   .summary-button {
     .button-with-border();
-    margin-left: 10px;
-    padding: 2px 5px;
-
-    // a small gap between the icon and the label
-    svg {
-      margin-right: 4px;
-    }
+    align-items: center;
+    display: inline-flex;
+    font-size: 13px;
+    font-weight: 500;
+    gap: 8px;
+    height: 30px;
+    margin-left: 12px;
+    padding: 0 12px;
 
     &.active {
       background-color: @primary-color;
+      border-color: @primary-color;
       color: @primary-background-color;
     }
   }
@@ -184,34 +268,44 @@ body {
 
     .bar-fill {
       background-color: @negative-color-dark;
-      border-radius: 2px;
+      border-radius: 3px;
       height: 10px;
     }
   }
 }
 
+@keyframes paid-pop {
+  40% {
+    transform: scale(1.14);
+  }
+}
+
 .panel-button {
   .button-with-border();
-  margin-left: 10px;
-  padding: 2px 5px;
+  align-items: center;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+  height: 36px;
+  margin-left: 8px;
+  padding: 0 14px;
   vertical-align: middle;
-
-  // a small gap between the icon and the label
-  svg {
-    margin-right: 4px;
-  }
 
   &.active {
     background-color: @primary-color;
+    border-color: @primary-color;
     color: @primary-background-color;
   }
 }
 
 .panel {
   .border();
-  margin: 5px 0;
+  animation: panel-in 220ms @ease-out;
+  background-color: @surface-color;
+  margin: 8px 0;
   max-width: 400px;
-  padding: 5px;
+  padding: 10px 12px;
 
   .panel-title {
     font-weight: bold;
@@ -219,8 +313,9 @@ body {
   }
 
   .save-button, .disabled-button {
-    .button-with-border();
+    .button();
     margin: 2px;
+    padding: 3px 10px;
     text-align: center;
   }
 
@@ -350,11 +445,11 @@ body {
   .file-button {
     .button-with-border();
     display: inline-block;
-    padding: 2px 5px;
+    padding: 4px 12px;
 
     // a small gap between the icon and the label
     svg {
-      margin-right: 4px;
+      margin-right: 6px;
     }
 
     & input {
@@ -470,5 +565,12 @@ body {
     & svg {
       margin-right: 3px;
     }
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
 }

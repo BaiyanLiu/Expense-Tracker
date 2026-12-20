@@ -1,47 +1,97 @@
 @import "common";
 
 .day {
-  border: 1px solid @primary-color;
-  height: 125px;
+  background-color: @surface-color;
+  border: 1px solid @line-color;
+  border-radius: 6px;
+  height: 120px;
+  overflow: hidden;
+  transition: border-color 150ms;
   vertical-align: top;
 
+  &:hover {
+    border-color: @primary-color;
+  }
+
   .header {
-    background-color: @neutral-color-dark;
-    padding: 2px;
+    align-items: center;
+    background-color: @day-header-color;
+    display: flex;
+    font-size: 14px;
+    font-weight: 600;
+    gap: 6px;
+    padding: 3px 8px;
     text-align: left;
 
     .total {
-      float: right;
+      margin-left: auto;
     }
+  }
 
-    .add-expense {
-      .button-with-border();
-      // flex centers the icon exactly, instead of leaving it on the text baseline
-      align-items: center;
-      background-color: @positive-color-darker;
-      border-radius: 50%;
-      display: none;
-      height: 14px;
-      justify-content: center;
-      margin: -1px 5px;
-      vertical-align: 1px;
-      width: 14px;
+  // a frosted square that pops in while the day is hovered, turns green under the pointer, and becomes a white × while its form is open
+  .add-expense {
+    .unselectable();
+    background-color: fade(@primary-color, 14%);
+    border: 1px solid fade(@primary-color, 28%);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 fade(@primary-color, 20%);
+    box-sizing: border-box;
+    cursor: pointer;
+    display: inline-grid;
+    height: 22px;
+    margin: -2px 0;
+    opacity: 0;
+    place-items: center;
+    transform: scale(.6);
+    transition: opacity 180ms, transform 250ms @ease-spring, background-color 150ms, border-color 150ms, box-shadow 200ms;
+    width: 22px;
 
-      // small enough to leave a margin inside the circle
-      & svg {
-        height: 10px;
-      }
-
-      &:hover {
-        background-color: @positive-color-dark;
-      }
+    & svg {
+      display: block;
+      transition: transform 250ms @ease-out;
     }
 
     &:hover {
-      .add-expense {
-        display: inline-flex;
+      background-color: @positive-color-darker;
+      border-color: fade(@primary-color, 45%);
+      box-shadow: inset 0 1px 0 fade(@primary-color, 25%), 0 0 0 3px fade(@primary-color, 12%);
+    }
+
+    &.active {
+      background-color: @primary-color;
+      border-color: @primary-color;
+      color: @primary-background-color;
+
+      & svg {
+        transform: rotate(45deg);
       }
     }
+
+    &:active {
+      transform: scale(.9);
+    }
+  }
+
+  &:hover .add-expense, .add-expense.active {
+    opacity: 1;
+    transform: none;
+  }
+
+  .body {
+    padding: 2px;
+  }
+}
+
+// the days ripple in, one after another, as a month slides open; --index is set on each day
+.month-body.open .day {
+  animation: day-in 350ms @ease-out both;
+  animation-delay: calc(var(--index, 0) * 12ms);
+}
+
+@keyframes day-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
