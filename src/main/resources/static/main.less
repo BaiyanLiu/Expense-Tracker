@@ -542,6 +542,10 @@ h1.header {
   }
 
   & input[type=text] {
+    box-sizing: border-box;
+    font-size: 14px;
+    height: 26px;
+    padding: 0 8px;
     width: 160px;
   }
 
@@ -559,12 +563,17 @@ h1.header {
     margin-left: 2px;
   }
 
+  // as tall as the name box beside it, with the label's line box only as tall as the text, so it sits in the middle
   .add .save-button, .add .disabled-button {
-    padding: 0 5px;
-
-    & svg {
-      margin-right: 3px;
-    }
+    box-sizing: border-box;
+    display: inline-flex;
+    font-size: 13px;
+    gap: 5px;
+    height: 26px;
+    line-height: 1;
+    margin: 0 0 0 2px;
+    padding: 0 10px;
+    vertical-align: middle;
   }
 }
 

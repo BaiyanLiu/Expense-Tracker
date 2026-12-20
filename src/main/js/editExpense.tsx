@@ -342,17 +342,17 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
 
             <div className={`buttons ${onDeleted ? "with-delete" : ""}`}>
                 <div className="cancel-button" onClick={close}>
-                    <FontAwesomeIcon icon={faRotateLeft} size="xs"/>Cancel
+                    <FontAwesomeIcon icon={faRotateLeft} size="sm"/>Cancel
                 </div>
                 <div className={`${isSaveEnabled ? "save" : "disabled"}-button`} onClick={onSave}>
-                    <FontAwesomeIcon icon={faFloppyDisk} size="xs"/>Save
+                    <FontAwesomeIcon icon={faFloppyDisk} size="sm"/>Save
                 </div>
                 {onDeleted &&
                     <div
                         className={`delete-button ${isConfirmingDelete ? "confirming" : ""}`}
                         title={isConfirmingDelete ? "Click again to delete" : "Delete"}
                         onClick={onDelete}>
-                        <FontAwesomeIcon icon={isConfirmingDelete ? faCheck : faTrashCan} size="xs"/>
+                        <FontAwesomeIcon icon={isConfirmingDelete ? faCheck : faTrashCan} size="sm"/>
                         {isConfirmingDelete ? "Confirm" : "Delete"}
                     </div>}
             </div>

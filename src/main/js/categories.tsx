@@ -246,7 +246,7 @@ function Categories() {
                     </td>
                     <td>
                         <span className={`${isNewNameValid ? "save" : "disabled"}-button`} onClick={onAdd}>
-                            <FontAwesomeIcon icon={faFloppyDisk} size="xs"/>Save
+                            <FontAwesomeIcon icon={faFloppyDisk} size="sm"/>Save
                         </span>
                     </td>
                 </tr>
