@@ -1,7 +1,13 @@
 @import "common";
 
 .expense {
+  .button-reset();
   .button();
+  // a full-width row, and a flex item that can shrink, so a long name still ends in an ellipsis
+  box-sizing: border-box;
+  min-width: 0;
+  text-align: left;
+  width: 100%;
   // an expense row opens its edit form on click, but its name and amount stay selectable for copying
   -webkit-user-select: text;
   user-select: text;
@@ -53,7 +59,8 @@
   display: grid;
   gap: 4px;
   margin: 2px;
-  padding: 5px;
+  // narrower at the sides, so Cancel, Save and Delete have a little room in a day's width
+  padding: 5px 3px;
   transform-origin: top;
 
   // folds back up before the form is removed
@@ -107,7 +114,7 @@
     gap: 3px;
     margin-top: 2px;
 
-    & > div {
+    & > button {
       flex: 1 1 auto;
       gap: 3px;
       min-width: 0;
@@ -115,6 +122,7 @@
   }
 
   .cancel-button, .save-button, .delete-button, .disabled-button {
+    .button-reset();
     .button();
     font-size: 12px;
     height: 28px;
@@ -150,6 +158,23 @@
     // waiting for the second click
     &.confirming {
       animation: delete-armed 800ms ease-in-out infinite alternate;
+    }
+
+    // the check sits centered over a hidden copy of "Delete", which holds the button's width
+    .confirm-check {
+      display: grid;
+      place-items: center;
+
+      & > * {
+        grid-area: 1 / 1;
+      }
+
+      .spacer {
+        align-items: center;
+        display: flex;
+        gap: 3px;
+        visibility: hidden;
+      }
     }
   }
 

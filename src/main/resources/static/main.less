@@ -18,11 +18,38 @@ h1.header {
 
 .calendar {
   display: flex;
-  justify-content: center;
+  // centered while it fits; on a narrower window it starts at the left edge, so nothing is cut off out of scroll reach
+  justify-content: safe center;
 }
 
 .year-header {
   .button();
+
+  // a shorter version of the months' placeholder, until the totals arrive
+  .loading-amount {
+    animation: loading-pulse 1s ease-in-out infinite alternate;
+    background-color: @raised-color;
+    border-radius: 6px;
+    display: inline-block;
+    height: .8em;
+    vertical-align: middle;
+    width: 110px;
+  }
+
+  &.active .loading-amount {
+    background-color: fade(@primary-background-color, 15%);
+  }
+
+  // the button fills the heading's padding, so the whole pill is clickable as before
+  & > button {
+    .button-reset();
+    border-radius: 8px;
+    margin: -6px -12px;
+    padding: 6px 12px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   // clickable, but the year and its total stay selectable for copying
   -webkit-user-select: text;
   user-select: text;
@@ -65,7 +92,7 @@ h1.header {
 }
 
 // one day column of the month table, plus its 1px border each side and the table's 2px border spacing
-@day-width: 195px;
+@day-width: 200px;
 @month-width: 7 * (@day-width + 2px) + 8 * 2px;
 
 .month {
@@ -99,6 +126,13 @@ h1.header {
     letter-spacing: -.01em;
     margin: 0;
 
+    .month-toggle {
+      .button-reset();
+      align-items: center;
+      border-radius: 6px;
+      display: flex;
+    }
+
     // the "(Each ...)" half amount sits a bit darker than the month total
     .half-amount {
       font-weight: 500;
@@ -119,6 +153,20 @@ h1.header {
     padding: 6px;
     transition: transform 250ms @ease-out, background-color 150ms;
     width: 22px;
+  }
+
+  // stands in for the month's totals until the year's expenses arrive
+  .loading-amount {
+    animation: loading-pulse 1s ease-in-out infinite alternate;
+    background-color: @raised-color;
+    border-radius: 6px;
+    display: inline-block;
+    height: 1em;
+    width: 180px;
+  }
+
+  &.loading .month-body-inner {
+    opacity: .5;
   }
 
   &:not(.collapsed) .collapse-icon {
@@ -204,7 +252,18 @@ h1.header {
 
   // a pill outlined in its own color, which pops when toggled
   .paid {
+    .button-reset();
     align-items: center;
+
+    // the reset's inherited color would otherwise win over these
+    &.positive-text {
+      color: @positive-color;
+    }
+
+    &.negative-text {
+      color: @negative-color;
+    }
+
     border: 1px solid currentColor;
     border-radius: 999px;
     display: inline-flex;
@@ -225,6 +284,7 @@ h1.header {
   }
 
   .summary-button {
+    .button-reset();
     .button-with-border();
     align-items: center;
     display: inline-flex;
@@ -274,6 +334,18 @@ h1.header {
   }
 }
 
+@keyframes loading-pulse {
+  to {
+    opacity: .4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .month .loading-amount, .year-header .loading-amount {
+    animation: none;
+  }
+}
+
 @keyframes paid-pop {
   40% {
     transform: scale(1.14);
@@ -281,6 +353,7 @@ h1.header {
 }
 
 .panel-button {
+  .button-reset();
   .button-with-border();
   align-items: center;
   display: inline-flex;
@@ -313,6 +386,7 @@ h1.header {
   }
 
   .save-button, .disabled-button {
+    .button-reset();
     .button();
     margin: 2px;
     padding: 3px 10px;
@@ -480,6 +554,16 @@ h1.header {
 
     &.hovered .hit {
       fill: fade(@primary-color, 6%);
+    }
+
+    // an SVG group gets no outline of its own, so keyboard focus rings the month's column instead
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible .hit {
+      stroke: @accent-color;
+      stroke-width: 2;
     }
 
     &.hovered .fill {

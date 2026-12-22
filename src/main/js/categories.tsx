@@ -225,9 +225,9 @@ function Categories() {
                             onKeyDown={(e: React.KeyboardEvent) => e.key === "Enter" && onAdd()}/>
                     </td>
                     <td>
-                        <span className={`${isNewNameValid ? "save" : "disabled"}-button`} onClick={onAdd}>
+                        <button type="button" className={`${isNewNameValid ? "save" : "disabled"}-button`} aria-disabled={!isNewNameValid} onClick={onAdd}>
                             <FontAwesomeIcon icon={faFloppyDisk} size="sm"/>Save
-                        </span>
+                        </button>
                     </td>
                 </tr>
                 </tbody>

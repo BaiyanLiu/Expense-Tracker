@@ -220,9 +220,9 @@ function ImportCsv({expenseChanges}: {
                         </table>
                     </div>
 
-                    <span className={`${canImport ? "save" : "disabled"}-button`} onClick={onImport}>
+                    <button type="button" className={`${canImport ? "save" : "disabled"}-button`} aria-disabled={!canImport} onClick={onImport}>
                         {isSaving ? "Importing..." : isChecking ? "Checking for saved rows..." : `Import ${plural(included.length, "expense")}`}
-                    </span>
+                    </button>
                 </>}
         </div>
     );

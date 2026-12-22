@@ -30,6 +30,7 @@
 
   // a frosted square that pops in while the day is hovered, turns green under the pointer, and becomes a white × while its form is open
   .add-expense {
+    .button-reset();
     .unselectable();
     background-color: fade(@primary-color, 14%);
     border: 1px solid fade(@primary-color, 28%);
@@ -72,13 +73,44 @@
     }
   }
 
-  &:hover .add-expense, .add-expense.active {
+  // shown for keyboard focus too, or Tab would land on an invisible button
+  &:hover .add-expense, .add-expense.active, .add-expense:focus-visible {
     opacity: 1;
     transform: none;
   }
 
   .body {
     padding: 2px;
+  }
+
+  // the cell clips what spills out of it, so focus rings sit just inside the buttons here
+  & button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  // today: an accent ring and a faint tint, with the date ringed in the accent. The header text keeps the same
+  // colors as every other day. The cell's ring is an inset shadow, so the cell keeps its size and the grid doesn't move
+  &.today {
+    background-color: mix(@accent-color, @surface-color, 10%);
+    border-color: @accent-color;
+    box-shadow: inset 0 0 0 1px @accent-color;
+
+    .header .date {
+      border-radius: 999px;
+      box-shadow: inset 0 0 0 1.5px @accent-color;
+      line-height: 18px;
+      margin: -1px 0;
+      min-width: 18px;
+      padding: 0 5px;
+      text-align: center;
+    }
+
+    .today-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
   }
 }
 

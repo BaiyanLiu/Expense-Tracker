@@ -48,9 +48,13 @@ function Calendar() {
     // only the years being looked at are loaded: the year shown and the one before it, which the year chart
     // compares with. Totals for every month come from the server, for the year headers and carried credits
     const [monthTotals, setMonthTotals] = useState<MonthTotalType[]>([]);
+    // until the totals first arrive the year headers show a placeholder, not $0.00
+    const [totalsLoaded, setTotalsLoaded] = useState<boolean>(false);
     const [pastNames, setPastNames] = useState<PastNameType[]>([]);
     // goes up with every change to an expense, so the import preview can check its file again
     const [expenseChanges, setExpenseChanges] = useState<number>(0);
+    // years whose expenses have arrived at least once; until then their months show a placeholder rather than $0.00
+    const [loadedYears, setLoadedYears] = useState<Set<number>>(new Set());
     // years loaded or on their way
     const requestedYears = useRef<Set<number>>(new Set());
     // for each year on its way, the changes that arrived since it was asked for (null for a delete), by expense id,
@@ -76,6 +80,7 @@ function Calendar() {
                 }
             });
             setExpenses(prevExpenses => [...prevExpenses.filter(expense => getYear(expense) !== year), ...yearExpenses]);
+            setLoadedYears(prev => prev.has(year) ? prev : new Set(prev).add(year));
         }, error => {
             // asked for again the next time the year is shown
             if (pendingChanges.current.get(year) === changes) {
@@ -87,7 +92,10 @@ function Calendar() {
     }
 
     const loadTotals = (): void => {
-        fetchJson<MonthTotalType[]>("api/expense/totals").then(setMonthTotals, console.error);
+        fetchJson<MonthTotalType[]>("api/expense/totals").then(totals => {
+            setMonthTotals(totals);
+            setTotalsLoaded(true);
+        }, console.error);
     }
 
     const loadPastNames = (): void => {
@@ -265,6 +273,7 @@ function Calendar() {
     // always offer the current year and the year being viewed, even when they have no expenses
     const years = Array.from(new Set([...totalsByMonth.keys(), new Date().getFullYear(), activeYear]));
     years.sort((a, b) => a - b);
+    const isYearLoaded = (year: number): boolean => year < MIN_YEAR || loadedYears.has(year);
     const sortedCategories = useMemo(() => [...categories].sort((a, b) => a.name.localeCompare(b.name)), [categories]);
 
     return (
@@ -277,21 +286,22 @@ function Calendar() {
                     key={year}
                     year={year}
                     total={getYearTotal(totalsByMonth.get(year))}
+                    isLoading={!totalsLoaded}
                     isActive={year === activeYear}
                     setActiveYear={setActiveYear}/>)}
             <button className="year-nav" title="Next year" disabled={activeYear >= MAX_YEAR} onClick={() => setActiveYear(activeYear + 1)}>&rsaquo;</button>
-            <span className={`panel-button ${showYearChart ? "active" : ""}`} onClick={() => setShowYearChart(!showYearChart)}>
+            <button type="button" className={`panel-button ${showYearChart ? "active" : ""}`} aria-pressed={showYearChart} onClick={() => setShowYearChart(!showYearChart)}>
                 <FontAwesomeIcon icon={faChartColumn} size="sm"/>Year Chart
-            </span>
-            <span className={`panel-button ${showCategories ? "active" : ""}`} onClick={() => setShowCategories(!showCategories)}>
+            </button>
+            <button type="button" className={`panel-button ${showCategories ? "active" : ""}`} aria-pressed={showCategories} onClick={() => setShowCategories(!showCategories)}>
                 <FontAwesomeIcon icon={faTags} size="sm"/>Categories
-            </span>
-            <span className="panel-button" title="Download every expense as a CSV file" onClick={onExport}>
+            </button>
+            <button type="button" className="panel-button" title="Download every expense as a CSV file" onClick={onExport}>
                 <FontAwesomeIcon icon={faFileArrowDown} size="sm"/>Export CSV
-            </span>
-            <span className={`panel-button ${showImport ? "active" : ""}`} title="Add expenses from a file made by Export CSV" onClick={() => setShowImport(!showImport)}>
+            </button>
+            <button type="button" className={`panel-button ${showImport ? "active" : ""}`} aria-pressed={showImport} title="Add expenses from a file made by Export CSV" onClick={() => setShowImport(!showImport)}>
                 <FontAwesomeIcon icon={faFileArrowUp} size="sm"/>Import CSV
-            </span>
+            </button>
             {showImport && <ImportCsv expenseChanges={expenseChanges}/>}
             {showCategories && <Categories/>}
             {showYearChart &&
@@ -299,12 +309,14 @@ function Calendar() {
                     year={activeYear}
                     expenses={expensesByDate.get(activeYear)}
                     previousExpenses={expensesByDate.get(activeYear - 1)}
+                    isLoading={!isYearLoaded(activeYear) || !isYearLoaded(activeYear - 1)}
                     onSelectMonth={onSelectChartMonth}/>}
             <Year
                 year={activeYear}
                 expenses={expensesByDate.get(activeYear)}
                 notes={notesByMonth.get(activeYear)}
                 credits={credits}
+                isLoading={!isYearLoaded(activeYear)}
                 openMonth={openMonth}/>
         </div>
         </PastNamesContext.Provider>

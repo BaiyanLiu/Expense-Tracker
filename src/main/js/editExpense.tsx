@@ -23,6 +23,9 @@ const usePastNames = (): PastNameType[] => useContext(PastNamesContext);
 
 const MAX_SUGGESTIONS = 6;
 
+// how long Delete waits for its second click before going back to normal
+const CONFIRM_DELETE_MS = 3000;
+
 // the length of the name column
 const MAX_NAME_LENGTH = 255;
 
@@ -162,7 +165,9 @@ function EditExpense({year, month, date, expense, closeForm}: {
     month?: number;
     date?: number;
     expense?: ExpenseType;
-    closeForm: () => void;
+    // hadFocus: keyboard focus was in the form as it closed, so the opener should take it back;
+    // isDeleted: the expense is going away, so its row can't take it
+    closeForm: (hadFocus: boolean, isDeleted: boolean) => void;
 }) {
 
     const [name, setName] = useState<string>(expense?.name ?? "");
@@ -179,6 +184,19 @@ function EditExpense({year, month, date, expense, closeForm}: {
     const isSending = useRef<boolean>(false);
     const pastNames = usePastNames();
     const nameInput = useRef<HTMLInputElement>(null);
+    const form = useRef<HTMLDivElement>(null);
+
+    // only hands focus back if it's still in the form, so a click elsewhere or a live update doesn't pull it away
+    const finish = (): void => closeForm(!!form.current?.contains(document.activeElement), false);
+
+    // an armed Delete goes back to normal if the second click doesn't come soon, so a stray click later can't delete
+    useEffect(() => {
+        if (!isConfirmingDelete) {
+            return;
+        }
+        const timeout = window.setTimeout(() => setIsConfirmingDelete(false), CONFIRM_DELETE_MS);
+        return () => window.clearTimeout(timeout);
+    }, [isConfirmingDelete])
 
     // a new expense starts with its name, so it can be typed straight away
     useEffect(() => {
@@ -197,7 +215,7 @@ function EditExpense({year, month, date, expense, closeForm}: {
     // with reduced motion there's no animation to wait for, so the form goes at once
     const close = (): void => {
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            closeForm();
+            finish();
         } else {
             setIsClosing(true);
         }
@@ -280,10 +298,14 @@ function EditExpense({year, month, date, expense, closeForm}: {
             return;
         }
         isSending.current = true;
+        // checked now, since the live update can take the expense, and this form, away before the server answers
+        const hadFocus = !!form.current?.contains(document.activeElement);
         send("DELETE", "api/expense", expense!.id, "delete the expense").then(isDeleted => {
             isSending.current = false;
             if (isDeleted) {
-                closeForm();
+                // focus still in the form, or lost with it, and not moved somewhere else meanwhile
+                const focusIsFree = document.activeElement === document.body || !!form.current?.contains(document.activeElement);
+                closeForm(hadFocus && focusIsFree, true);
             }
         });
     }
@@ -295,14 +317,15 @@ function EditExpense({year, month, date, expense, closeForm}: {
 
     // Enter saves from any field but the note, where it starts a new line; Escape cancels. After adding an expense
     // with Enter the form stays open for another, while the Save button closes it.
-    // The name input marks the keys it used for its suggestion list, so those are left alone
+    // (Enter on one of the buttons is left to the button). The name input marks the keys it used for its suggestion list, so those are left alone
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
         if (e.defaultPrevented) {
             return;
         }
         if (e.key === "Escape") {
             close();
-        } else if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) {
+        } else if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) {
+            // Enter on Cancel, Save or Delete does what that button does, not a save
             e.preventDefault();
             save(expense ? close : startNext);
         }
@@ -310,9 +333,10 @@ function EditExpense({year, month, date, expense, closeForm}: {
 
     return (
         <div
+            ref={form}
             className={`edit-expense ${isClosing ? "closing" : ""}`}
             onKeyDown={onKeyDown}
-            onAnimationEnd={e => isClosing && e.target === e.currentTarget && closeForm()}>
+            onAnimationEnd={e => isClosing && e.target === e.currentTarget && finish()}>
             <NameInput inputRef={nameInput} value={name} isValid={isNameValid} onChange={onNameChanged}/>
 
             <select
@@ -345,20 +369,28 @@ function EditExpense({year, month, date, expense, closeForm}: {
             </label>
 
             <div className={`buttons ${expense ? "with-delete" : ""}`}>
-                <div className="cancel-button" onClick={close}>
+                <button type="button" className="cancel-button" onClick={close}>
                     <FontAwesomeIcon icon={faRotateLeft} size="sm"/>Cancel
-                </div>
-                <div className={`${isSaveEnabled ? "save" : "disabled"}-button`} onClick={() => save(close)}>
+                </button>
+                <button type="button" className={`${isSaveEnabled ? "save" : "disabled"}-button`} aria-disabled={!isSaveEnabled} onClick={() => save(close)}>
                     <FontAwesomeIcon icon={faFloppyDisk} size="sm"/>Save
-                </div>
+                </button>
                 {expense &&
-                    <div
+                    <button
+                        type="button"
                         className={`delete-button ${isConfirmingDelete ? "confirming" : ""}`}
-                        title={isConfirmingDelete ? "Click again to delete" : "Delete"}
+                        title={isConfirmingDelete ? "Click again within 3 seconds to delete" : "Delete"}
+                        aria-label={isConfirmingDelete ? "Confirm delete" : undefined}
                         onClick={onDelete}>
-                        <FontAwesomeIcon icon={isConfirmingDelete ? faCheck : faTrashCan} size="sm"/>
-                        {isConfirmingDelete ? "Confirm" : "Delete"}
-                    </div>}
+                        {/* armed, it shows just a check over an invisible copy of the label, so it keeps Delete's
+                            width: the row doesn't jump, and the wider "Confirm" never runs past a narrow day */}
+                        {isConfirmingDelete
+                            ? <span className="confirm-check" aria-hidden="true">
+                                <FontAwesomeIcon icon={faCheck} size="sm"/>
+                                <span className="spacer"><FontAwesomeIcon icon={faTrashCan} size="sm"/>Delete</span>
+                            </span>
+                            : <><FontAwesomeIcon icon={faTrashCan} size="sm"/>Delete</>}
+                    </button>}
             </div>
         </div>
     );

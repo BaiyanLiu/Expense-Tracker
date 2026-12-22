@@ -116,10 +116,12 @@ function Gridlines({top, step, toY}: {top: number, step: number, toY: (amount: n
     </>;
 }
 
-function YearChart({year, expenses, previousExpenses, onSelectMonth}: {
+function YearChart({year, expenses, previousExpenses, isLoading, onSelectMonth}: {
     year: number,
     expenses?: ExpensesByMonth,
     previousExpenses?: ExpensesByMonth,
+    // this year's or last year's expenses haven't arrived yet
+    isLoading: boolean,
     onSelectMonth: (month: number) => void
 }) {
 
@@ -168,6 +170,15 @@ function YearChart({year, expenses, previousExpenses, onSelectMonth}: {
             <span>{subject} by month, {year}{hasPrevious && ` vs ${previousYear}`}</span>
             <span className="controls">{hasPrevious && max > 0 && viewToggle}{categorySelect}</span>
         </div>;
+
+    if (isLoading) {
+        return (
+            <div className="year-chart">
+                {title}
+                <div className="empty">Loading…</div>
+            </div>
+        );
+    }
 
     if (max === 0) {
         return (
@@ -352,7 +363,16 @@ function MonthlyBars({year, color, hasPrevious, currentMonth, lastDate, spending
                     const barsTop = Math.min(toY(amount), hasPrevious ? toY(previousSpending[month]) : PLOT_BOTTOM);
                     return (
                         <g key={month} className={`bar ${hovered === month ? "hovered" : ""}`}
-                           onMouseEnter={() => setHovered(month)} onClick={() => onSelectMonth(month)}>
+                           tabIndex={0} role="button"
+                           aria-label={`${MONTH_NAMES[month]}: ${formatAmount(amount)}${hasPrevious ? `, ${year - 1}: ${formatAmount(previousSpending[month])}` : ""}`}
+                           onMouseEnter={() => setHovered(month)} onFocus={() => setHovered(month)} onBlur={() => setHovered(undefined)}
+                           onClick={() => onSelectMonth(month)}
+                           onKeyDown={e => {
+                               if (e.key === "Enter" || e.key === " ") {
+                                   e.preventDefault();
+                                   onSelectMonth(month);
+                               }
+                           }}>
                             {/* full-height hit target so short bars are easy to click */}
                             <rect className="hit" x={PLOT_LEFT + month * SLOT} y={PLOT_TOP - 22} width={SLOT} height={PLOT_BOTTOM - PLOT_TOP + 22}/>
                             {hasPrevious && untracked[month] &&

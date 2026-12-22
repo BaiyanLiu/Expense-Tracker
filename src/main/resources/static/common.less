@@ -23,6 +23,9 @@
 @negative-color-darker: #6a1010;
 @negative-color-light: fade(@negative-color, 22%);
 
+// the soft blue of the Year Chart's bars: keyboard focus and today's date, never money (red and green are for that)
+@accent-color: #7c8cff;
+
 @positive-color: #22ee66;
 @positive-color-dark: #11893d;
 @positive-color-darker: #0a6129;
@@ -75,6 +78,28 @@ input[type=checkbox] {
 
 button {
   .unselectable();
+}
+
+// the clickable spans and divs became real buttons so Tab reaches them; this takes away the browser's button look,
+// so each keeps the style it had. Called first in each one's own rule, which then adds its border, padding and so on
+.button-reset() {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-sizing: content-box;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+  padding: 0;
+  text-align: inherit;
+}
+
+// a clear ring for keyboard focus only; a mouse click shows none
+button:focus-visible, [role=button]:focus-visible {
+  outline: 2px solid @accent-color;
+  outline-offset: 2px;
 }
 
 // the same for checkboxes, and for a label that wraps one (like Personal), since clicking the label ticks the box

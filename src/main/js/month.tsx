@@ -15,7 +15,7 @@ const SLIDE_MS = 300;
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}: {
+function Month({year, month, expenses, note, carriedCredit, isPast, isLoading, openRequest}: {
     year: number,
     month: number,
     expenses?: Map<number, ExpenseType[]>,
@@ -24,6 +24,8 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}
     carriedCredit: number,
     // past months start collapsed to their header line
     isPast: boolean,
+    // the year's expenses haven't arrived yet, so the totals would read $0.00
+    isLoading: boolean,
     // goes up each time the year chart asks to show this month
     openRequest: number
 }) {
@@ -31,6 +33,15 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}
     const [paid, setPaid] = useState<boolean>(false);
     // counts the user's own Paid toggles, so the pill pops for those and not when a note loads
     const [paidToggles, setPaidToggles] = useState<number>(0);
+    // Paid is made anew on each toggle to replay its pop, so keyboard focus is handed on to the new one
+    const paidButton = useRef<HTMLButtonElement>(null);
+    const refocusPaid = useRef<boolean>(false);
+    useEffect(() => {
+        if (refocusPaid.current) {
+            refocusPaid.current = false;
+            paidButton.current?.focus();
+        }
+    }, [paidToggles]);
     const [noteText, setNoteText] = useState<string>("");
     const [noteChanged, setNoteChanged] = useState<boolean>(false);
     const [showSummary, setShowSummary] = useState<boolean>(false);
@@ -112,6 +123,7 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}
     }
 
     const onPaidChanged = (): void => {
+        refocusPaid.current = document.activeElement === paidButton.current;
         saveNote({paid: !paid}, () => {
             setPaid(!paid);
             setPaidToggles(toggles => toggles + 1);
@@ -151,29 +163,40 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}
     ].filter(Boolean).join("\n") || undefined;
 
     return (
-        <div className={`month ${collapsed ? "collapsed" : ""}`} id={`month-${year}-${month}`}>
+        <div className={`month ${collapsed ? "collapsed" : ""} ${isLoading ? "loading" : ""}`} id={`month-${year}-${month}`}>
             {/* the header line is a flex row so the title, Paid, the note box and By Category share one center line */}
             <div className="month-header">
-            <h3 title={collapsed ? "Show month" : "Hide month"} onClick={() => setCollapsed(!collapsed)}>
+            <h3>
+            {/* a button inside the heading, so the month can be opened with the keyboard */}
+            <button type="button" className="month-toggle" title={collapsed ? "Show month" : "Hide month"}
+                    aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
                 {/* one chevron, turned by CSS while the month is open */}
                 <FontAwesomeIcon className="collapse-icon" icon={faChevronRight}/>
                 {MONTH_NAMES[month]} -&nbsp;
-                <span className={amountClass(total)}>{formatAmount(total)}</span>
-                <span className="half-amount" title={halfTitle}>
-                    &nbsp;(Each&nbsp;
-                    <span className={amountClass(half)}>{formatAmount(half)}</span>)
-                </span>
+                {isLoading
+                    ? <span className="loading-amount" role="status" aria-label="Loading"/>
+                    : <>
+                        <span className={amountClass(total)}>{formatAmount(total)}</span>
+                        <span className="half-amount" title={halfTitle}>
+                            &nbsp;(Each&nbsp;
+                            <span className={amountClass(half)}>{formatAmount(half)}</span>)
+                        </span>
+                    </>}
+            </button>
             </h3>
             {/* Paid stays visible when collapsed; By Category is always laid out but hidden, so the header line is the same open or closed */}
             <span className="header-controls">
             {total > 0 &&
                 <span className="note">
-                    <span
+                    <button
+                        type="button"
                         key={paidToggles}
+                        ref={paidButton}
                         className={`button paid ${paid ? "positive" : "negative"}-text ${paidToggles > 0 ? "pop" : ""}`}
+                        aria-pressed={paid}
                         onClick={onPaidChanged}>
                         <FontAwesomeIcon icon={paid ? faCircleCheck : faCircleXmark} size="sm"/>Paid
-                    </span>
+                    </button>
                     {paid &&
                         <>
                             <span className="text">
@@ -181,9 +204,11 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}
                             </span>
                         </>}
                 </span>}
-            <span className={`summary-button ${showSummary ? "active" : ""} ${collapsed ? "hidden" : ""}`} onClick={() => setShowSummary(!showSummary)}>
+            {/* hidden while collapsed, and then out of the Tab order too */}
+            <button type="button" className={`summary-button ${showSummary ? "active" : ""} ${collapsed ? "hidden" : ""}`}
+                    aria-pressed={showSummary} tabIndex={collapsed ? -1 : undefined} onClick={() => setShowSummary(!showSummary)}>
                 <FontAwesomeIcon icon={faChartPie} size="sm"/>By Category
-            </span>
+            </button>
             </span>
             </div>
 
