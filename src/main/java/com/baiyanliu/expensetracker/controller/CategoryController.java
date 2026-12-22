@@ -3,17 +3,13 @@ package com.baiyanliu.expensetracker.controller;
 import com.baiyanliu.expensetracker.category.CategoryService;
 import com.baiyanliu.expensetracker.entity.Category;
 import com.baiyanliu.expensetracker.entity.CategoryRepository;
-import com.baiyanliu.expensetracker.messaging.MessageFactory;
+import com.baiyanliu.expensetracker.messaging.LiveUpdates;
 import lombok.extern.java.Log;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.hateoas.EntityModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
-import java.util.Map;
 
 @Log
 @RequestMapping("/api/category")
@@ -21,25 +17,25 @@ import java.util.Map;
 public class CategoryController extends CrudController<Category> {
     private final CategoryRepository categoryRepository;
     private final CategoryService categoryService;
-    private final MessageFactory messageFactory;
+    private final LiveUpdates liveUpdates;
 
     @Autowired
-    private CategoryController(CategoryRepository categoryRepository, CategoryService categoryService, MessageFactory messageFactory) {
-        super(categoryRepository, "categories");
+    private CategoryController(CategoryRepository categoryRepository, CategoryService categoryService, LiveUpdates liveUpdates) {
+        super(categoryRepository);
         this.categoryRepository = categoryRepository;
         this.categoryService = categoryService;
-        this.messageFactory = messageFactory;
+        this.liveUpdates = liveUpdates;
     }
 
     @GetMapping("/all")
-    public ResponseEntity<Map<String, Map<String, List<Category>>>> getAllCategories() {
+    public ResponseEntity<Iterable<Category>> getAllCategories() {
         log.info("getAllCategories");
         return getAll();
     }
 
     // synchronized so two requests arriving together can't both pass the name check and save the same name twice
     @PostMapping
-    public synchronized ResponseEntity<EntityModel<Category>> createCategory(@RequestBody Category category) {
+    public synchronized ResponseEntity<Category> createCategory(@RequestBody Category category) {
         log.info("createCategory - " + category);
         category.setId(0);
         validate(category);
@@ -47,7 +43,7 @@ public class CategoryController extends CrudController<Category> {
     }
 
     @PutMapping
-    public synchronized ResponseEntity<EntityModel<Category>> updateCategory(@RequestBody Category category) {
+    public synchronized ResponseEntity<Category> updateCategory(@RequestBody Category category) {
         log.info("updateCategory - " + category);
         if (!categoryRepository.existsById(category.getId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found");
@@ -65,7 +61,7 @@ public class CategoryController extends CrudController<Category> {
 
     @Override
     void onUpserted(Category category) {
-        messageFactory.createMessage(category);
+        liveUpdates.categorySaved(category);
     }
 
     public record MergeRequest(long fromId, long toId) {}
@@ -79,7 +75,7 @@ public class CategoryController extends CrudController<Category> {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pick two different categories");
         }
         categoryService.merge(request.fromId(), request.toId());
-        messageFactory.createCategoryMergedMessage(request.fromId(), request.toId());
+        liveUpdates.categoryMerged(request.fromId(), request.toId());
         return ResponseEntity.ok(request);
     }
 }

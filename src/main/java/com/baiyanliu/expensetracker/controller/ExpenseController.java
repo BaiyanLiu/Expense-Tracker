@@ -9,11 +9,10 @@ import com.baiyanliu.expensetracker.expense.ExpenseImportService;
 import com.baiyanliu.expensetracker.expense.ExpenseImportService.ImportException;
 import com.baiyanliu.expensetracker.expense.ExpenseImportService.ImportResult;
 import com.baiyanliu.expensetracker.expense.ExpenseImportService.ImportRow;
-import com.baiyanliu.expensetracker.messaging.MessageFactory;
+import com.baiyanliu.expensetracker.messaging.LiveUpdates;
 import lombok.extern.java.Log;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.hateoas.EntityModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,20 +30,20 @@ public class ExpenseController extends CrudController<Expense> {
     private final ExpenseRepository expenseRepository;
     private final CategoryRepository categoryRepository;
     private final ExpenseImportService expenseImportService;
-    private final MessageFactory messageFactory;
+    private final LiveUpdates liveUpdates;
 
     @Autowired
     private ExpenseController(ExpenseRepository expenseRepository, CategoryRepository categoryRepository,
-                              ExpenseImportService expenseImportService, MessageFactory messageFactory) {
-        super(expenseRepository, "expenses");
+                              ExpenseImportService expenseImportService, LiveUpdates liveUpdates) {
+        super(expenseRepository);
         this.expenseRepository = expenseRepository;
         this.categoryRepository = categoryRepository;
         this.expenseImportService = expenseImportService;
-        this.messageFactory = messageFactory;
+        this.liveUpdates = liveUpdates;
     }
 
     @GetMapping("/all")
-    public ResponseEntity<Map<String, Map<String, List<Expense>>>> getAllExpenses() {
+    public ResponseEntity<Iterable<Expense>> getAllExpenses() {
         log.info("getAllExpenses");
         return getAll();
     }
@@ -90,7 +89,7 @@ public class ExpenseController extends CrudController<Expense> {
     }
 
     @PostMapping
-    public ResponseEntity<EntityModel<Expense>> createExpense(@RequestBody Expense expense) {
+    public ResponseEntity<Expense> createExpense(@RequestBody Expense expense) {
         log.info("createExpense - " + expense);
         // always a new expense; an id sent along would otherwise be read as an update of a row that isn't there
         expense.setId(0);
@@ -99,7 +98,7 @@ public class ExpenseController extends CrudController<Expense> {
     }
 
     @PutMapping
-    public ResponseEntity<EntityModel<Expense>> updateExpense(@RequestBody Expense expense) {
+    public ResponseEntity<Expense> updateExpense(@RequestBody Expense expense) {
         log.info("updateExpense - " + expense);
         // e.g. deleted in another tab while its form was open here
         if (!expenseRepository.existsById(expense.getId())) {
@@ -128,7 +127,7 @@ public class ExpenseController extends CrudController<Expense> {
 
     @Override
     void onUpserted(Expense expense) {
-        messageFactory.createMessage(expense);
+        liveUpdates.expenseSaved(expense);
     }
 
     @PostMapping("/import")
@@ -136,8 +135,8 @@ public class ExpenseController extends CrudController<Expense> {
         log.info("importExpenses - " + (rows == null ? 0 : rows.size()) + " rows");
         ImportResult result = expenseImportService.importExpenses(rows);
         // sent once the import is saved, so pages that reload on the message see everything
-        result.createdCategories().forEach(messageFactory::createMessage);
-        messageFactory.createImportedMessage(result.expenses().size());
+        result.createdCategories().forEach(liveUpdates::categorySaved);
+        liveUpdates.expensesImported(result.expenses().size());
         return ResponseEntity.ok(Map.of("imported", result.expenses().size()));
     }
 
@@ -151,7 +150,7 @@ public class ExpenseController extends CrudController<Expense> {
     public ResponseEntity<Long> deleteExpense(@RequestBody long id) {
         log.info("deleteExpense - " + id);
         expenseRepository.deleteById(id);
-        messageFactory.createDeletedMessage(id);
+        liveUpdates.expenseDeleted(id);
         return ResponseEntity.ok(id);
     }
 }

@@ -1,14 +1,25 @@
-# Build stage: Maven also downloads Node, runs npm install and webpack (frontend-maven-plugin),
-# so the React bundle is built fresh inside the image.
+# Frontend stage: builds the React bundle. The packages are installed before the source is copied in,
+# so Docker reuses them until package.json or package-lock.json changes.
+FROM node:22-slim AS frontend
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+RUN npm install --no-audit --no-fund
+
+COPY tsconfig.json webpack.config.js ./
+COPY src/main/js ./src/main/js
+RUN npx webpack
+
+# Build stage: packages the jar around the finished bundle, so Maven's own Node, npm and webpack steps are skipped.
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
 
 COPY pom.xml .
 RUN mvn -B dependency:go-offline
 
-COPY package.json package-lock.json* tsconfig.json webpack.config.js ./
-COPY src ./src
-RUN mvn -B -DskipTests package
+COPY src/main ./src/main
+COPY --from=frontend /app/src/main/resources/static/built ./src/main/resources/static/built
+RUN mvn -B -DskipTests -Dskip.installnodenpm -Dskip.npm -Dskip.webpack package
 
 # Run stage: just a JRE and the jar, with the database embedded (H2, stored in /data).
 FROM eclipse-temurin:17-jre

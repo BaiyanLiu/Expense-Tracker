@@ -6,6 +6,7 @@ import CategorySummary from "./categorySummary";
 import {ExpenseType, NoteType} from "./calendar";
 import {amountClass, formatAmount, halveAmount, roundToCents, sumMonth, sumShared} from "./amount";
 import {toDate} from "./date";
+import {send} from "./api";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faChartPie, faChevronRight, faCircleCheck, faCircleXmark} from '@fortawesome/free-solid-svg-icons'
 
@@ -14,7 +15,7 @@ const SLIDE_MS = 300;
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function Month({year, month, expenses, note, carriedCredit, isPast, openRequest, onExpenseDeleted}: {
+function Month({year, month, expenses, note, carriedCredit, isPast, openRequest}: {
     year: number,
     month: number,
     expenses?: Map<number, ExpenseType[]>,
@@ -24,8 +25,7 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
     // past months start collapsed to their header line
     isPast: boolean,
     // goes up each time the year chart asks to show this month
-    openRequest: number,
-    onExpenseDeleted: (id: string) => void
+    openRequest: number
 }) {
 
     const [paid, setPaid] = useState<boolean>(false);
@@ -107,19 +107,8 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
             month: month,
         }
 
-        const request = {
-            method: note ? "PUT" : "POST",
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(payload),
-        }
-        fetch("api/note", request)
-            .then(response => {
-                if (response.ok) {
-                    onSavedHandler();
-                } else {
-                    window.alert("Couldn't save the note. Please try again.");
-                }
-            });
+        send(note ? "PUT" : "POST", "api/note", payload, "save the note")
+            .then(isSaved => isSaved && onSavedHandler());
     }
 
     const onPaidChanged = (): void => {
@@ -223,8 +212,7 @@ function Month({year, month, expenses, note, carriedCredit, isPast, openRequest,
                         year={year}
                         month={month}
                         week={week}
-                        expenses={expenses}
-                        onExpenseDeleted={onExpenseDeleted}/>)}
+                        expenses={expenses}/>)}
                 </tbody>
             </table>
             </div>

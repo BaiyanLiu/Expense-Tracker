@@ -6,14 +6,13 @@ import {ExpenseType, NoteType} from "./calendar";
 
 const MONTHS = Array.from({length: 12}, (_, i) => i);
 
-function Year({year, expenses, notes, credits, openMonth, onExpenseDeleted}: {
+function Year({year, expenses, notes, credits, openMonth}: {
     year: number;
     expenses?: Map<number, Map<number, ExpenseType[]>>,
     notes?: Map<number, NoteType>,
     // credit carried into each month's Each from the months before it
     credits?: Map<number, number>,
-    openMonth?: OpenMonthRequest,
-    onExpenseDeleted: (id: string) => void
+    openMonth?: OpenMonthRequest
 }) {
     const today = new Date();
     const isPast = (month: number): boolean =>
@@ -30,8 +29,7 @@ function Year({year, expenses, notes, credits, openMonth, onExpenseDeleted}: {
                     note={notes?.get(month)}
                     carriedCredit={credits?.get(month) ?? 0}
                     isPast={isPast(month)}
-                    openRequest={openMonth?.year === year && openMonth.month === month ? openMonth.seq : 0}
-                    onExpenseDeleted={onExpenseDeleted}/>)}
+                    openRequest={openMonth?.year === year && openMonth.month === month ? openMonth.seq : 0}/>)}
         </div>
     )
 }

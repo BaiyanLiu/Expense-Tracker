@@ -6,14 +6,13 @@ import {ExpenseType} from "./calendar";
 
 const DAYS = Array.from({length: 7}, (_, i) => i);
 
-function Week({weekIndex, year, month, week, expenses, onExpenseDeleted}: {
+function Week({weekIndex, year, month, week, expenses}: {
     // the week's row in the month, so its days can ripple in after the ones above
     weekIndex: number;
     year: number;
     month: number;
     week: {[_: number]: number},
-    expenses?: Map<number, ExpenseType[]>,
-    onExpenseDeleted: (id: string) => void
+    expenses?: Map<number, ExpenseType[]>
 }) {
 
     return (
@@ -26,8 +25,7 @@ function Week({weekIndex, year, month, week, expenses, onExpenseDeleted}: {
                     year={year}
                     month={month}
                     date={date}
-                    expenses={expenses?.get(date)}
-                    onExpenseDeleted={onExpenseDeleted}/>
+                    expenses={expenses?.get(date)}/>
             })}
         </tr>
     );

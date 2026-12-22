@@ -6,6 +6,7 @@ import {ExpenseType} from "./calendar";
 import {CategoryOptions, useCategories} from "./categories";
 import {toDateString} from "./date";
 import {evaluateAmount} from "./amount";
+import {send} from "./api";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faCheck, faFloppyDisk, faRotateLeft, faTrashCan} from '@fortawesome/free-solid-svg-icons'
 
@@ -66,7 +67,8 @@ const getListPosition = (input: HTMLInputElement): ListPosition => {
 }
 
 // a text input whose suggestions are drawn in the page's own style rather than the browser's
-function NameInput({value, isValid, onChange}: {
+function NameInput({inputRef, value, isValid, onChange}: {
+    inputRef: React.RefObject<HTMLInputElement | null>;
     value: string;
     isValid: boolean;
     onChange: (value: string) => void;
@@ -76,7 +78,6 @@ function NameInput({value, isValid, onChange}: {
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [highlighted, setHighlighted] = useState<number>(-1);
     const [position, setPosition] = useState<ListPosition | undefined>();
-    const inputRef = useRef<HTMLInputElement>(null);
 
     const suggestions = isOpen ? getSuggestions(pastNames, value) : [];
     const isListShown = suggestions.length > 0;
@@ -156,12 +157,11 @@ function NameInput({value, isValid, onChange}: {
     );
 }
 
-function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
+function EditExpense({year, month, date, expense, closeForm}: {
     year?: number;
     month?: number;
     date?: number;
     expense?: ExpenseType;
-    onDeleted?: () => void;
     closeForm: () => void;
 }) {
 
@@ -178,6 +178,14 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
     // set while a save or delete is on its way, so a double click or a held Enter doesn't send it twice
     const isSending = useRef<boolean>(false);
     const pastNames = usePastNames();
+    const nameInput = useRef<HTMLInputElement>(null);
+
+    // a new expense starts with its name, so it can be typed straight away
+    useEffect(() => {
+        if (!expense) {
+            nameInput.current?.focus();
+        }
+    }, [])
 
     // if the chosen category is merged away while the form is open, follow the expense to its new category
     useEffect(() => {
@@ -218,7 +226,18 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
         }
     }
 
-    const onSave = (): void => {
+    // back to a blank form, ready for the day's next expense
+    const startNext = (): void => {
+        // moved first, since leaving the amount box writes its result back into it
+        nameInput.current?.focus();
+        setName("");
+        setCategoryId(categories[0]?.id);
+        setAmount("");
+        setNote("");
+        setIsPersonal(false);
+    }
+
+    const save = (onSaved: () => void): void => {
         if (isSaveEnabled && !isSending.current) {
             const payload: {
                 id?: string,
@@ -241,24 +260,17 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
                 payload.id = expense.id;
             }
 
-            const request = {
-                method: expense ? "PUT" : "POST",
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(payload),
-            }
             isSending.current = true;
-            // the second handler frees the form again if the request never reaches the server
-            fetch("api/expense", request).then(response => {
+            send(expense ? "PUT" : "POST", "api/expense", payload, "save the expense").then(isSaved => {
                 isSending.current = false;
-                if (response.ok) {
-                    close();
-                } else {
-                    window.alert("Couldn't save the expense. Please try again.");
+                if (isSaved) {
+                    onSaved();
                 }
-            }, () => isSending.current = false);
+            });
         }
     }
 
+    // the expense itself goes once the server's live update arrives, here as in every other open page
     const onDelete = (): void => {
         if (isSending.current) {
             return;
@@ -267,22 +279,13 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
             setIsConfirmingDelete(true);
             return;
         }
-        const request = {
-            method: "DELETE",
-            headers: {'Content-Type': 'application/json'},
-            body: expense!.id,
-        }
         isSending.current = true;
-        fetch("api/expense", request)
-            .then(response => {
-                isSending.current = false;
-                if (response.ok) {
-                    onDeleted!();
-                } else {
-                    window.alert("Couldn't delete the expense. Please try again.");
-                }
+        send("DELETE", "api/expense", expense!.id, "delete the expense").then(isDeleted => {
+            isSending.current = false;
+            if (isDeleted) {
                 closeForm();
-            }, () => isSending.current = false);
+            }
+        });
     }
 
     const isNameValid = name.trim().length > 0;
@@ -290,7 +293,8 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
     const isAmountValid = amountValue !== undefined;
     const isSaveEnabled = isNameValid && isAmountValid && categoryId !== undefined;
 
-    // Enter saves from any field but the note, where it starts a new line; Escape cancels.
+    // Enter saves from any field but the note, where it starts a new line; Escape cancels. After adding an expense
+    // with Enter the form stays open for another, while the Save button closes it.
     // The name input marks the keys it used for its suggestion list, so those are left alone
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
         if (e.defaultPrevented) {
@@ -300,7 +304,7 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
             close();
         } else if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) {
             e.preventDefault();
-            onSave();
+            save(expense ? close : startNext);
         }
     }
 
@@ -309,7 +313,7 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
             className={`edit-expense ${isClosing ? "closing" : ""}`}
             onKeyDown={onKeyDown}
             onAnimationEnd={e => isClosing && e.target === e.currentTarget && closeForm()}>
-            <NameInput value={name} isValid={isNameValid} onChange={onNameChanged}/>
+            <NameInput inputRef={nameInput} value={name} isValid={isNameValid} onChange={onNameChanged}/>
 
             <select
                 value={categoryId ?? ""}
@@ -340,14 +344,14 @@ function EditExpense({year, month, date, expense, onDeleted, closeForm}: {
                 Personal
             </label>
 
-            <div className={`buttons ${onDeleted ? "with-delete" : ""}`}>
+            <div className={`buttons ${expense ? "with-delete" : ""}`}>
                 <div className="cancel-button" onClick={close}>
                     <FontAwesomeIcon icon={faRotateLeft} size="sm"/>Cancel
                 </div>
-                <div className={`${isSaveEnabled ? "save" : "disabled"}-button`} onClick={onSave}>
+                <div className={`${isSaveEnabled ? "save" : "disabled"}-button`} onClick={() => save(close)}>
                     <FontAwesomeIcon icon={faFloppyDisk} size="sm"/>Save
                 </div>
-                {onDeleted &&
+                {expense &&
                     <div
                         className={`delete-button ${isConfirmingDelete ? "confirming" : ""}`}
                         title={isConfirmingDelete ? "Click again to delete" : "Delete"}

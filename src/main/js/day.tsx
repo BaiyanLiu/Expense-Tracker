@@ -6,14 +6,13 @@ import EditExpense from "./editExpense";
 import {ExpenseType} from "./calendar";
 import {amountClass, formatAmount, sumAmounts} from "./amount";
 
-function Day({index, year, month, date, expenses, onExpenseDeleted}: {
+function Day({index, year, month, date, expenses}: {
     // the day's place in the month grid, which staggers its ripple as the month opens
     index: number;
     year: number;
     month: number;
     date: number;
     expenses?: ExpenseType[];
-    onExpenseDeleted: (id: string) => void;
 }) {
 
     const [isAddingExpense, setIsAddingExpense] = useState<boolean>(false);
@@ -48,10 +47,7 @@ function Day({index, year, month, date, expenses, onExpenseDeleted}: {
                         date={date}
                         closeForm={() => setIsAddingExpense(false)}/>}
                 {expenses?.map(expense =>
-                    <Expense
-                        key={expense.id}
-                        expense={expense}
-                        onDeleted={() => onExpenseDeleted(expense.id)}/>)}
+                    <Expense key={expense.id} expense={expense}/>)}
                 </div>
             </td>
 

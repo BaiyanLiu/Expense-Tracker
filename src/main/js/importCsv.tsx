@@ -1,7 +1,8 @@
 'use strict';
 
 import React, {useEffect, useMemo, useState} from "react";
-import {ExpenseType, fetchExpenses} from "./calendar";
+import {ExpenseType} from "./calendar";
+import {fetchExpenses, send} from "./api";
 import {CategoryName, CategoryOptions, useCategories} from "./categories";
 import {amountClass, formatAmount, plural, roundToCents} from "./amount";
 import {PERSONAL_TYPE} from "./csv";
@@ -133,24 +134,12 @@ function ImportCsv({expenseChanges}: {
             ...(isNewCategory(row) ? {categoryName: row.categoryName} : {categoryId: getCategoryId(row)}),
         }));
         setIsSaving(true);
-        fetch("api/expense/import", {
-            method: "POST",
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(body),
-        }).then(response => {
+        send("POST", "api/expense/import", body, "import the file").then(isSaved => {
             setIsSaving(false);
-            if (!response.ok) {
-                // the server says which row it couldn't take
-                response.json()
-                    .then(error => window.alert(`Couldn't import the file. ${error.message ?? ""}`))
-                    .catch(() => window.alert("Couldn't import the file. Please try again."));
-                return;
+            if (isSaved) {
+                setMessage(`Imported ${plural(body.length, "expense")} from ${file!.fileName}.`);
+                setFile(undefined);
             }
-            setMessage(`Imported ${plural(body.length, "expense")} from ${file!.fileName}.`);
-            setFile(undefined);
-        }, () => {
-            setIsSaving(false);
-            window.alert("Couldn't import the file. Please try again.");
         });
     }
 

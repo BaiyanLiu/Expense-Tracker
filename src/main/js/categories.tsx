@@ -4,6 +4,7 @@ import React, {useContext, useEffect, useRef, useState} from "react";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
 import {faFloppyDisk} from '@fortawesome/free-solid-svg-icons'
 import {plural} from "./amount";
+import {fetchJson, send} from "./api";
 
 export type CategoryType = {
     id: number,
@@ -54,12 +55,6 @@ export function CategoryOptions({exceptId}: {exceptId?: number}) {
 const isNameTaken = (categories: CategoryType[], name: string, exceptId?: number): boolean =>
     categories.some(category => category.id !== exceptId && category.name.toLowerCase() === name.trim().toLowerCase());
 
-const reportFailure = (response: Response, action: string): void => {
-    if (!response.ok) {
-        window.alert(`Couldn't ${action}. Please try again.`);
-    }
-}
-
 function CategoryRow({category}: {
     category: CategoryType
 }) {
@@ -77,11 +72,7 @@ function CategoryRow({category}: {
     const isNameValid = name.trim().length > 0 && !isNameTaken(categories, name, category.id);
 
     const save = (newName: string, newColor: string): void => {
-        fetch("api/category", {
-            method: "PUT",
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({id: category.id, name: newName, color: newColor}),
-        }).then(response => reportFailure(response, "save the category"));
+        send("PUT", "api/category", {id: category.id, name: newName, color: newColor}, "save the category");
     }
 
     // saved whenever the box loses focus with a changed name; a blank or taken name goes back to the saved one
@@ -131,19 +122,13 @@ function CategoryRow({category}: {
         }
 
         // counted by the server, since only the years being looked at are loaded here
-        fetch(`api/expense/count?categoryId=${category.id}`)
-            .then(response => response.ok ? response.json() : Promise.reject())
-            .then((expenseCount: number) => {
+        fetchJson<number>(`api/expense/count?categoryId=${category.id}`)
+            .then(expenseCount => {
                 const message = `Move ${plural(expenseCount, "expense")} from ${category.name} to ${target.name}, ` +
                     `then remove ${category.name}?`;
-                if (!window.confirm(message)) {
-                    return;
+                if (window.confirm(message)) {
+                    send("POST", "api/category/merge", {fromId: category.id, toId: target.id}, "merge the categories");
                 }
-                fetch("api/category/merge", {
-                    method: "POST",
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({fromId: category.id, toId: target.id}),
-                }).then(response => reportFailure(response, "merge the categories"));
             })
             .catch(() => window.alert("Couldn't merge the categories. Please try again."));
     }
@@ -203,17 +188,12 @@ function Categories() {
             return;
         }
         isAdding.current = true;
-        fetch("api/category", {
-            method: "POST",
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({name: newName.trim(), color: newColor}),
-        }).then(response => {
+        send("POST", "api/category", {name: newName.trim(), color: newColor}, "add the category").then(isSaved => {
             isAdding.current = false;
-            reportFailure(response, "add the category");
-            if (response.ok) {
+            if (isSaved) {
                 setNewName("");
             }
-        }, () => isAdding.current = false);
+        });
     }
 
     return (

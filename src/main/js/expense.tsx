@@ -6,9 +6,8 @@ import {ExpenseType} from "./calendar";
 import {useCategoryLookup} from "./categories";
 import {amountClass, formatAmount} from "./amount";
 
-function Expense({expense, onDeleted}: {
+function Expense({expense}: {
     expense: ExpenseType;
-    onDeleted: () => void;
 }) {
 
     const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -29,7 +28,6 @@ function Expense({expense, onDeleted}: {
             {isEditing &&
                 <EditExpense
                     expense={expense}
-                    onDeleted={onDeleted}
                     closeForm={() => setIsEditing(false)}/>}
         </div>
     )

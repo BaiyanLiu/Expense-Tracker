@@ -20,6 +20,8 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,6 +52,13 @@ class ExpenseApiTest {
 
     private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, String json) throws Exception {
         return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void servesThePage() throws Exception {
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(forwardedUrl("index.html"));
+        // checked for a newer version on every visit
+        mvc.perform(get("/index.html")).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache"));
     }
 
     @Test
@@ -235,7 +244,7 @@ class ExpenseApiTest {
         send(post("/api/note"), "{\"year\": 2025, \"month\": 12, \"paid\": true}")
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/note/all"))
-                .andExpect(jsonPath("$._embedded.notes", hasSize(1)))
-                .andExpect(jsonPath("$._embedded.notes[0].text").value("Holiday gifts"));
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].text").value("Holiday gifts"));
     }
 }

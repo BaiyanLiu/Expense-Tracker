@@ -1,8 +1,6 @@
 'use strict';
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
-//@ts-expect-error
-import SockJsClient from "react-stomp";
 import Year, {OpenMonthRequest} from "./year";
 import YearHeader from "./yearHeader";
 import YearChart from "./yearChart";
@@ -10,6 +8,8 @@ import ImportCsv from "./importCsv";
 import Categories, {CategoriesContext, CategoryType} from "./categories";
 import {PastNamesContext, PastNameType} from "./editExpense";
 import {parseDate, toDateString} from "./date";
+import {fetchExpenses, fetchJson} from "./api";
+import {useLiveUpdates} from "./liveUpdates";
 import {getCarriedCredits, getYearTotal, groupTotalsByMonth, MonthTotalType} from "./totals";
 import {downloadCsv} from "./csv";
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome'
@@ -24,20 +24,15 @@ const REFRESH_DELAY_MS = 300;
 
 const getYear = (expense: ExpenseType): number => parseDate(expense.date)[0];
 
-const fetchJson = <T,>(url: string): Promise<T> =>
-    fetch(url).then(response => {
-        if (!response.ok) {
-            throw new Error(`${url} answered ${response.status}`);
-        }
-        return response.json();
-    });
-
 // a year's expenses, January 1 to December 31
-export const fetchExpenses = (from: string, to: string): Promise<ExpenseType[]> =>
-    fetchJson(`api/expense?from=${from}&to=${to}`);
-
 const fetchYear = (year: number): Promise<ExpenseType[]> =>
     fetchExpenses(toDateString(year, 0, 1), toDateString(year, 11, 31));
+
+// keeps the previous object for every item that didn't change, so a reload doesn't reset a box being typed in
+const keepSame = <T,>(loaded: T[], previous: T[]): T[] => {
+    const previousByContent = new Map(previous.map(item => [JSON.stringify(item), item]));
+    return loaded.map(item => previousByContent.get(JSON.stringify(item)) ?? item);
+}
 
 function Calendar() {
     const [expenses, setExpenses] = useState<ExpenseType[]>([]);
@@ -61,6 +56,8 @@ function Calendar() {
     // for each year on its way, the changes that arrived since it was asked for (null for a delete), by expense id,
     // so a reply that left them out doesn't undo them
     const pendingChanges = useRef<Map<number, Map<string, ExpenseType | null>>>(new Map());
+
+    const getShownYears = (): number[] => [activeYear, activeYear - 1].filter(year => year >= MIN_YEAR);
 
     const loadYear = (year: number): void => {
         requestedYears.current.add(year);
@@ -97,6 +94,15 @@ function Calendar() {
         fetchJson<PastNameType[]>("api/expense/names").then(setPastNames, console.error);
     }
 
+    const loadNotes = (): void => {
+        fetchJson<NoteType[]>("api/note/all").then(loaded => setNotes(prev => keepSame(loaded, prev)), console.error);
+    }
+
+    const loadCategories = (): void => {
+        fetchJson<CategoryType[]>("api/category/all")
+            .then(loaded => setCategories(prev => keepSame(loaded, prev)), console.error);
+    }
+
     const refreshTimeout = useRef<number | undefined>(undefined);
     const scheduleRefresh = (): void => {
         setExpenseChanges(prev => prev + 1);
@@ -110,20 +116,14 @@ function Calendar() {
     useEffect(() => {
         loadTotals();
         loadPastNames();
-
-        fetchJson<{_embedded?: {notes?: NoteType[]}}>("api/note/all")
-            .then(data => setNotes(data._embedded?.notes ?? []), console.error);
-
-        fetchJson<{_embedded?: {categories?: CategoryType[]}}>("api/category/all")
-            .then(data => setCategories(data._embedded?.categories ?? []), console.error);
+        loadNotes();
+        loadCategories();
 
         return () => window.clearTimeout(refreshTimeout.current);
     }, [])
 
     useEffect(() => {
-        [activeYear, activeYear - 1]
-            .filter(year => year >= MIN_YEAR && !requestedYears.current.has(year))
-            .forEach(loadYear);
+        getShownYears().filter(year => !requestedYears.current.has(year)).forEach(loadYear);
     }, [activeYear])
 
     // scroll once the selected year has rendered its months
@@ -154,11 +154,11 @@ function Calendar() {
         scheduleRefresh();
     }
 
-    const onExpenseDeleted = useCallback((id: string): void => {
+    const onExpenseDeleted = (id: string): void => {
         pendingChanges.current.forEach(changes => changes.set(id, null));
         setExpenses(prevExpenses => prevExpenses.filter(expense => expense.id !== id));
         scheduleRefresh();
-    }, []);
+    }
 
     // an import can add thousands of expenses, too many to send one by one, so the loaded years are loaded again
     const onExpensesImported = (): void => {
@@ -219,10 +219,9 @@ function Calendar() {
 
     // every expense, oldest first, fetched when asked for since only a year or two are loaded
     const onExport = (): void => {
-        fetchJson<{_embedded: {expenses: ExpenseType[]}}>("api/expense/all")
-            .then(data => {
-                const allExpenses = data._embedded.expenses
-                    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+        fetchJson<ExpenseType[]>("api/expense/all")
+            .then(loaded => {
+                const allExpenses = loaded.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
                 const today = new Date();
                 downloadCsv(`expenses-${toDateString(today.getFullYear(), today.getMonth(), today.getDate())}.csv`,
                     allExpenses, sortedCategories);
@@ -237,15 +236,22 @@ function Calendar() {
         showMonth(activeYear, month);
     }, [activeYear]);
 
-    // one websocket connection for every topic; each message goes to the handler for the topic it arrived on
-    const messageHandlers: {[topic: string]: (payload: any) => void} = {
+    // the years being looked at are asked for even if loading them failed while the server was away
+    const onReconnect = (): void => {
+        new Set([...requestedYears.current, ...getShownYears()]).forEach(loadYear);
+        scheduleRefresh();
+        loadNotes();
+        loadCategories();
+    }
+
+    useLiveUpdates({
         "/topic/expense": payload => onExpenseMessage(payload.expense),
         "/topic/expense/deleted": payload => onExpenseDeleted(payload.id),
         "/topic/expense/imported": () => onExpensesImported(),
         "/topic/note": payload => onNoteMessage(payload.note),
         "/topic/category": payload => onCategoryMessage(payload.category),
         "/topic/category/merged": payload => onCategoryMerged(payload.fromId, payload.toId),
-    };
+    }, onReconnect);
 
     // regrouped only when expenses change, keeping whatever didn't change so only the affected days re-render
     const previousExpensesByDate = useRef<ExpensesByDate | undefined>(undefined);
@@ -265,10 +271,6 @@ function Calendar() {
         <CategoriesContext.Provider value={sortedCategories}>
         <PastNamesContext.Provider value={pastNames}>
         <div>
-            <SockJsClient
-                url={'/events'}
-                topics={Object.keys(messageHandlers)}
-                onMessage={(payload: any, topic: string) => messageHandlers[topic]?.(payload)}/>
             <button className="year-nav" title="Previous year" disabled={activeYear <= MIN_YEAR} onClick={() => setActiveYear(activeYear - 1)}>&lsaquo;</button>
             {years.map(year =>
                 <YearHeader
@@ -303,8 +305,7 @@ function Calendar() {
                 expenses={expensesByDate.get(activeYear)}
                 notes={notesByMonth.get(activeYear)}
                 credits={credits}
-                openMonth={openMonth}
-                onExpenseDeleted={onExpenseDeleted}/>
+                openMonth={openMonth}/>
         </div>
         </PastNamesContext.Provider>
         </CategoriesContext.Provider>

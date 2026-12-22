@@ -1,5 +1,6 @@
 spring:
-  data.rest.base-path: /api
+  # browsers check for a newer page and bundle on every visit, instead of showing an old one after a rebuild
+  web.resources.cache.cachecontrol.no-cache: true
 
   datasource:
     url: jdbc:postgresql://localhost:5433/postgres
