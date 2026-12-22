@@ -15,7 +15,7 @@ A web app for tracking household expenses, built with Spring Boot and React (Typ
 
   ![Spending by category](docs/screenshots/by-category.png)
 
-- **Year Chart** comparing each month with the previous year, overall or for one category.
+- **Year Chart** comparing spending with the previous year, month by month or as a running total, overall or for one category.
 
   ![Year chart](docs/screenshots/year-chart.png)
 

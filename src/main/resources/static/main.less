@@ -328,24 +328,147 @@ h1.header {
   }
 }
 
-@year-chart-previous-color: darken(@primary-color, 55%);
-
 .year-chart {
   .panel();
   max-width: 860px;
 
-  .empty {
+  .empty, .muted {
     color: darken(@primary-color, 40%);
   }
 
-  .panel-title select {
-    font-weight: normal;
-    margin-left: 10px;
+  .panel-title {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    justify-content: space-between;
+
+    .controls {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      font-weight: normal;
+      gap: 8px;
+    }
+  }
+
+  .view-toggle {
+    border: 1px solid @line-soft-color;
+    border-radius: 6px;
+    display: inline-flex;
+    overflow: hidden;
+
+    button {
+      background: transparent;
+      border: 0;
+      color: darken(@primary-color, 25%);
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.9em;
+      padding: 3px 10px;
+
+      &[aria-pressed=true] {
+        background-color: @raised-color;
+        color: @primary-color;
+        font-weight: 600;
+      }
+    }
+  }
+
+  .summary {
+    display: grid;
+    gap: 4px 20px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    margin: 10px 0 4px;
+
+    .label {
+      color: darken(@primary-color, 40%);
+      font-size: 0.8em;
+    }
+
+    .value {
+      font-size: 1.3em;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+
+      small {
+        font-size: 0.65em;
+        font-weight: 500;
+      }
+    }
+  }
+
+  .legend {
+    color: darken(@primary-color, 20%);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.8em;
+    gap: 4px 16px;
+
+    .swatch {
+      border-radius: 2px;
+      display: inline-block;
+      height: 10px;
+      margin-right: 6px;
+      vertical-align: -1px;
+      width: 10px;
+
+      // line swatches for the running total
+      &.line {
+        height: 2px;
+        vertical-align: 3px;
+        width: 16px;
+      }
+
+      // the current month so far: the same stripes as its bar, in the color set on the element
+      &.striped {
+        background: repeating-linear-gradient(135deg, currentColor 0 2px, fade(@primary-color, 0%) 2px 4px);
+      }
+    }
+  }
+
+  .chart {
+    position: relative;
+
+    svg {
+      display: block;
+      height: auto;
+      overflow: visible;
+      width: 100%;
+    }
   }
 
   .baseline {
-    stroke: darken(@primary-color, 50%);
+    stroke: darken(@primary-color, 60%);
     stroke-width: 1;
+  }
+
+  .gridline {
+    stroke: darken(@primary-color, 85%);
+    stroke-width: 1;
+  }
+
+  .tick {
+    fill: darken(@primary-color, 45%);
+    font-size: 11px;
+  }
+
+  .label {
+    fill: darken(@primary-color, 25%);
+    font-size: 12px;
+  }
+
+  .change {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .negative-text {
+    fill: @negative-color;
+  }
+
+  .positive-text {
+    fill: @positive-color;
   }
 
   .bar {
@@ -355,79 +478,116 @@ h1.header {
       fill: transparent;
     }
 
-    .bar-fill {
-      fill: @negative-color-dark;
+    &.hovered .hit {
+      fill: fade(@primary-color, 6%);
     }
 
-    &:hover .hit {
-      fill: fade(@primary-color, 8%);
-    }
-
-    &:hover .bar-fill {
-      fill: @negative-color;
-    }
-
-    // category bars take the category's color inline, so hovering brightens them instead
-    &:hover .bar-fill.category {
+    &.hovered .fill {
       filter: brightness(1.25);
     }
 
-    .previous-fill {
-      fill: @year-chart-previous-color;
-    }
-
-    &:hover .previous-fill {
-      fill: lighten(@year-chart-previous-color, 15%);
+    .same-day {
+      stroke-dasharray: 3 2;
+      stroke-width: 2;
     }
   }
 
-  .comparison {
-    color: darken(@primary-color, 20%);
-    font-size: 0.9em;
-    margin-bottom: 5px;
+  .line {
+    fill: none;
+    stroke-linejoin: round;
+    stroke-width: 2;
 
-    .legend {
-      border-radius: 2px;
-      display: inline-block;
-      height: 10px;
-      margin: 0 4px 0 0;
-      vertical-align: middle;
-      width: 10px;
+    &.current {
+      stroke-width: 2.5;
+    }
+  }
 
-      &.previous {
-        background-color: @year-chart-previous-color;
+  .hit {
+    fill: transparent;
+  }
+
+  .crosshair {
+    stroke: darken(@primary-color, 50%);
+    stroke-dasharray: 3 3;
+  }
+
+  // hover details: above the month's bars, or beside the running total's crosshair
+  .tooltip {
+    background-color: @raised-color;
+    border: 1px solid @line-soft-color;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px fade(@primary-background-color, 60%);
+    font-size: 0.8em;
+    line-height: 1.45;
+    min-width: 190px;
+    padding: 8px 10px;
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+    transform: translate(-50%, -100%);
+    z-index: 1;
+
+    &.start {
+      transform: translate(-10%, -100%);
+    }
+
+    &.end {
+      transform: translate(-90%, -100%);
+    }
+
+    &.beside {
+      top: 10%;
+      transform: translateX(12px);
+
+      &.left {
+        transform: translateX(calc(-100% - 12px));
       }
+    }
 
-      &.current {
-        background-color: @negative-color-dark;
-        margin-left: 10px;
+    .row {
+      display: flex;
+      font-variant-numeric: tabular-nums;
+      gap: 16px;
+      justify-content: space-between;
+    }
+
+    .hint {
+      color: darken(@primary-color, 45%);
+      margin-top: 4px;
+    }
+  }
+
+  details {
+    margin-top: 4px;
+
+    summary {
+      color: darken(@primary-color, 25%);
+      cursor: pointer;
+      font-size: 0.85em;
+      padding: 4px 0;
+    }
+  }
+
+  table {
+    border-collapse: collapse;
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+    width: 100%;
+
+    th, td {
+      border-bottom: 1px solid @line-soft-color;
+      padding: 4px 8px;
+      text-align: right;
+
+      &:first-child {
+        text-align: left;
       }
     }
 
-    .summary {
-      margin-left: 20px;
+    th {
+      color: darken(@primary-color, 40%);
+      font-weight: 500;
     }
-  }
-
-  .value {
-    fill: @primary-color;
-    font-size: 12px;
-  }
-
-  .label {
-    fill: darken(@primary-color, 30%);
-    font-size: 12px;
-  }
-
-  .average {
-    stroke: @primary-color;
-    stroke-dasharray: 4 4;
-    stroke-width: 1;
-  }
-
-  .average-label {
-    fill: @primary-color;
-    font-size: 12px;
   }
 }
 
